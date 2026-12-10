@@ -3,14 +3,14 @@
 The lead architect updates this board after every dispatch, report, review and merge. Statuses: todo · ready · in progress · in review · waiting on Matas · done · deferred.
 A task is **ready** only when every task it depends on is merged. Plan amendments are in `docs/DECISIONS.md` (D1–D4).
 
-_Last updated: 10 Dec 2026, board created_
+_Last updated: 10 Dec 2026, P0-1 merged (PR #1)_
 
 ## Phase 0: Foundations
 | Id | Agent | Status | Depends on | Branch | PR | Attempts | Notes |
 |---|---|---|---|---|---|---|---|
-| P0-1 | devops-engineer | ready | none | | | 0 | Runs alone |
-| P0-2 | architect | todo | P0-1 | | | 0 | Contracts: tracking, events, facts. Report view model left to U-2. Human gate |
-| P0-3 | devops-engineer | todo | P0-1 | | | 0 | In parallel with P0-2. macOS runners are free (D3) |
+| P0-1 | devops-engineer | done | none | `p0-1-repo-scaffold` | #1 | 1 | Runs alone |
+| P0-2 | architect | ready | P0-1 | | | 0 | Contracts: tracking, events, facts. Report view model left to U-2. Human gate |
+| P0-3 | devops-engineer | ready | P0-1 | | | 0 | In parallel with P0-2. macOS runners are free (D3) |
 | P0-4 | desktop-engineer | todo | P0-3 | | | 0 | Ad-hoc signed, not notarized (D2) |
 | P0-5 | devops-engineer | todo | P0-4 | | | 0 | Proposed: 25% full-match criterion moves to P1-10/PF-7 (no pipeline exists yet) |
 | P0-6 | ml-engineer | todo | P0-2 | | | 0 | SoccerNet GSR + SoccerTrack v2; no hand-labelling (D4) |
@@ -21,7 +21,7 @@ _Last updated: 10 Dec 2026, board created_
 ## Research spikes
 | Id | Agent | Status | Depends on | Branch | PR | Attempts | Notes |
 |---|---|---|---|---|---|---|---|
-| R1 | research-spike | todo | P0-1 | | | 0 | Decode on the M4 Air. Can run during Phase 0 |
+| R1 | research-spike | ready | P0-1 | | | 0 | Decode on the M4 Air. Can run during Phase 0 |
 | R2 | research-spike | todo | P0-6 | | | 0 | Needs golden sets |
 | R3 | research-spike | todo | P0-6 | | | 0 | Needs golden sets |
 | R4 | research-spike | todo | P0-6, P1-4 | | | 0 | Needs a tracker to measure cadence |
