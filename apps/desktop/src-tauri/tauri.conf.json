@@ -4,9 +4,9 @@
 	"version": "0.1.0",
 	"identifier": "com.footballtactics.analyzer",
 	"build": {
-		"beforeDevCommand": "pnpm dev",
+		"beforeDevCommand": "corepack pnpm@12.28.0 dev",
 		"devUrl": "http://localhost:1420",
-		"beforeBuildCommand": "pnpm build",
+		"beforeBuildCommand": "corepack pnpm@12.28.0 build",
 		"frontendDist": "../dist"
 	},
 	"app": {
