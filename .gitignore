@@ -51,3 +51,6 @@ test-results/
 # --- Claude Code local state ---
 .claude/settings.local.json
 .claude/worktrees/
+
+# --- uv / pyright ---
+.pyright/

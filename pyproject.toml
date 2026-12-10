@@ -1,0 +1,44 @@
+[project]
+name = "football-tactics-analyzer"
+version = "0.0.0"
+description = "Workspace root: tooling only, no code. Code lives in pipeline/ and analytics/."
+requires-python = ">=3.12,<3.13"
+
+[dependency-groups]
+dev = [
+    "analytics",
+    "pipeline",
+    "pre-commit>=4.0",
+    "pyright>=1.1.390",
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["pipeline", "analytics"]
+
+[tool.uv.sources]
+pipeline = { workspace = true }
+analytics = { workspace = true }
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = [".claude"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.pyright]
+include = ["pipeline", "analytics"]
+exclude = ["**/.venv"]
+pythonVersion = "3.12"
+typeCheckingMode = "strict"
+
+[tool.pytest.ini_options]
+# Default import mode is deliberate: importlib mode shadows the real `pipeline` package.
+# Consequence: test file names must be unique across workspace members.
+testpaths = ["pipeline/tests", "analytics/tests"]

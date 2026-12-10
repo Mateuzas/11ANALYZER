@@ -1,0 +1,3 @@
+# Per-stage performance budgets (see docs/PLAN.md, "Speed and accuracy").
+# Each stage gets an entry once its task defines a budget. Never make a stage slower than this.
+stages: {}
