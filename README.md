@@ -10,7 +10,9 @@ A macOS desktop app (Apple Silicon first) for semi-pro football clubs. The owner
 5. `make lint` to check code style and types.
 6. `make test` to run the tests.
 
-Dev Container: `.devcontainer/` gives a Python 3.12 + uv + Node LTS environment. It is Linux, so Core ML does not run inside it; use it for lint and tests only.
+Dev Container: `.devcontainer/` gives a Python 3.12 + uv + Node LTS environment (lint/tests only, untested on this Mac). It is Linux, so Core ML does not run inside it. It keeps its own venv outside the repo and does not install the git hook.
+
+Troubleshooting: if `make test` says `No module named 'pipeline'` and the repo is under `~/Desktop` or `~/Documents` (iCloud), macOS marked the venv `.pth` files hidden and Python skips them. `make setup` clears the flag; re-run it.
 
 ## Make targets
 | Target | What it does |

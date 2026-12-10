@@ -5,5 +5,6 @@
     "ghcr.io/va-h/devcontainers-features/uv:1": {},
     "ghcr.io/devcontainers/features/node:1": { "version": "lts" }
   },
-  "postCreateCommand": "make setup"
+  "containerEnv": { "UV_PROJECT_ENVIRONMENT": "/home/vscode/.venv" },
+  "postCreateCommand": "uv sync"
 }

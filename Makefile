@@ -6,6 +6,8 @@ help: ## Show this help
 
 setup: ## Install Python deps and the git pre-commit hook
 	uv sync
+	@# macOS (iCloud-synced folders) can flag .pth files hidden; Python then skips them.
+	@if [ "$$(uname)" = Darwin ]; then chflags -R nohidden .venv; fi
 	uv run pre-commit install
 
 lint: ## ruff check, ruff format --check, pyright
