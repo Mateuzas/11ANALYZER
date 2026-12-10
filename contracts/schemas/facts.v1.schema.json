@@ -93,6 +93,9 @@
         "value": {
           "anyOf": [
             {
+              "type": "boolean"
+            },
+            {
               "type": "integer"
             },
             {
@@ -102,6 +105,7 @@
               "type": "string"
             }
           ],
+          "description": "Keeps its JSON type: true stays a boolean, 14 an integer.",
           "title": "Value"
         }
       },
@@ -248,6 +252,15 @@
       "title": "PlayerRef",
       "type": "object"
     },
+    "Provenance": {
+      "description": "Where data came from: the pipeline's guess, or a dataset's labels.",
+      "enum": [
+        "predicted",
+        "ground_truth"
+      ],
+      "title": "Provenance",
+      "type": "string"
+    },
     "Team": {
       "description": "`A` and `B` are the two sides; `none` for referee/ball; `unknown` when unsure.",
       "enum": [
@@ -292,6 +305,21 @@
       "title": "Analytics Version",
       "type": "string"
     },
+    "events_sha256": {
+      "anyOf": [
+        {
+          "description": "Lowercase hex SHA-256.",
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "EventsFile.content_sha256() of the events file the evidence event_ids refer to. Required when any fact cites events.",
+      "title": "Events Sha256"
+    },
     "facts": {
       "items": {
         "$ref": "#/$defs/Fact"
@@ -305,6 +333,10 @@
       "title": "Match Id",
       "type": "string"
     },
+    "provenance": {
+      "$ref": "#/$defs/Provenance",
+      "description": "predicted: computed from pipeline output. ground_truth: from dataset labels."
+    },
     "schema_version": {
       "description": "Semantic version of the facts contract this file follows.",
       "examples": [
@@ -314,8 +346,22 @@
       "title": "Schema Version",
       "type": "string"
     },
+    "tracking_cache_key": {
+      "anyOf": [
+        {
+          "description": "Lowercase hex SHA-256.",
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "TrackingMeta.cache_key() of the tracking run whose ids these facts use. Required for predicted files, null for ground truth.",
+      "title": "Tracking Cache Key"
+    },
     "video_sha256": {
-      "description": "Same as tracking meta video.content_sha256.",
+      "description": "Same as tracking meta source_media.content_sha256.",
       "pattern": "^[0-9a-f]{64}$",
       "title": "Video Sha256",
       "type": "string"
@@ -324,7 +370,9 @@
   "required": [
     "schema_version",
     "match_id",
+    "provenance",
     "video_sha256",
+    "tracking_cache_key",
     "analytics_version",
     "facts"
   ],

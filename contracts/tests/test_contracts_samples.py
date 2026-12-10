@@ -5,9 +5,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from contracts.common import ContractError
 from contracts.events import EVENTS_VERSION, EventsFile
 from contracts.facts import FACTS_VERSION, FactsFile
-from contracts.tracking import TRACKING_VERSION, TrackingMeta, TrackingRow
+from contracts.tracking import TRACKING_VERSION, TrackingMeta, TrackingRow, rows_to_table
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
 SAMPLES = Path(__file__).resolve().parents[1] / "samples"
@@ -36,6 +37,11 @@ INVALID_REASONS = {
     "tracking_rows__pitch_x_without_y.json": "pitch_x_m and pitch_y_m",
     "tracking_rows__referee_with_team.json": "team",
     "tracking_rows__confidence_above_one.json": "less than or equal to 1",
+    "tracking_rows__duplicate_frame_and_track_id.json": r"duplicate \(frame, track_id\)",
+    "tracking_rows__mixed_pass_kinds.json": "one pass_kind per file",
+    "tracking_meta__period_beyond_frame_count.json": "frame_count",
+    "events__predicted_without_cache_key.json": "tracking_cache_key",
+    "facts__evidence_without_events_hash.json": "events_sha256",
 }
 
 
@@ -53,7 +59,7 @@ def _validate(path: Path) -> None:
     raw: Any = json.loads(path.read_text())
     kind = _kind(path)
     if kind == "tracking_rows":
-        ROWS.validate_python(raw)
+        rows_to_table(ROWS.validate_python(raw))  # also checks the row key and pass_kind
     else:
         VERSIONED[kind][0].model_validate(raw)
 
@@ -70,7 +76,7 @@ def test_valid_sample_validates(path: Path) -> None:
 @pytest.mark.parametrize("path", INVALID_FILES, ids=lambda p: p.name)
 def test_invalid_sample_is_rejected(path: Path) -> None:
     assert path.name in INVALID_REASONS, f"add the expected reason for {path.name}"
-    with pytest.raises(ValidationError, match=INVALID_REASONS[path.name]):
+    with pytest.raises((ValidationError, ContractError), match=INVALID_REASONS[path.name]):
         _validate(path)
 
 
@@ -83,12 +89,14 @@ def test_every_schema_has_a_valid_sample() -> None:
     assert kinds == {"tracking_rows", "tracking_meta", "events", "facts"}
 
 
-def test_a_ground_truth_tracking_sample_exists() -> None:
+@pytest.mark.parametrize("dataset", ["soccertrack_v2", "soccernet_gsr"])
+def test_a_ground_truth_tracking_sample_exists_per_dataset(dataset: str) -> None:
     valid = SAMPLES / "valid"
-    meta = TrackingMeta.model_validate_json((valid / "tracking_ground_truth.meta.json").read_text())
-    rows = ROWS.validate_json((valid / "tracking_ground_truth.rows.json").read_text())
-    assert meta.provenance == "ground_truth"
-    assert {r.provenance for r in rows} == {"ground_truth"}
+    stem = valid / f"tracking_gt_{dataset}"
+    meta = TrackingMeta.model_validate_json(stem.with_suffix(".meta.json").read_text())
+    rows = ROWS.validate_json(stem.with_suffix(".rows.json").read_text())
+    assert (meta.provenance, meta.source) == ("ground_truth", dataset)
+    assert {(r.provenance, r.source) for r in rows} == {("ground_truth", dataset)}
 
 
 @pytest.mark.parametrize("kind", sorted(VERSIONED))

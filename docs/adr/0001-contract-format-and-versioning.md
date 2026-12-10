@@ -36,6 +36,53 @@ Option 1.
 - When a minor version adds a Parquet column, `read_tracking` must fill it with nulls for older files. That code lands with the first minor bump, not before (YAGNI).
 - Every schema change is its own PR, needs Matas's approval (CLAUDE.md rule 2), and includes a migration note and the list of affected tasks.
 
+### Data semantics (settled in review 1; changing any of these later is a major version)
+
+**Tracking files**
+- **One pass per file.** A tracking file holds the output of exactly one pass. Scout output and detail output are separate files. `TrackingMeta.pass_kind` names the pass; every row carries the same value, and ground truth has null in both places.
+- **Row key.** The row key is `(frame, track_id)`. It is unique within a file, across all segments of that pass. If per-segment tracker runs (S-3) restart their ids, stitching must renumber them before writing.
+- **Where the rules are enforced.**
+  - `rows_to_table`, `write_tracking` and `read_tracking` enforce the row key and the single `pass_kind`, with vectorised pyarrow checks.
+  - A single `TrackingRow` cannot see other rows, so it does not check them.
+- **Frames and time.**
+  - `TrackingMeta.video` describes the **normalised analysis stream** that ingest produces: fps, resolution and frame count.
+  - `frame` indexes that stream at `video.fps`. `t_s` is the canonical time.
+  - Image boxes are in the analysis stream's pixels.
+  - `TrackingMeta.periods` must end within `video.frame_count`.
+- **Source media.** `TrackingMeta.source_media` describes the original input:
+  - `kind`: `video_file` or `frame_sequence`;
+  - `content_sha256`;
+  - the source fps (nominal or average if the frame rate varies) and resolution;
+  - container and codec, if known.
+- **`content_sha256`:**
+  - For a `video_file`, it is the SHA-256 of the file bytes.
+  - For a `frame_sequence` (e.g. a SoccerNet GSR JPEG folder), it is `contracts.tracking.frame_sequence_sha256`: SHA-256 over one line `<file name>\t<sha256 of the file bytes>\n` per frame, sorted by file name. Only the file name counts, not the folder path.
+- **No NaN or infinity** in any float, in any contract (`allow_inf_nan=False` on the shared base model).
+
+**Cache key**
+- `TrackingMeta.cache_key()` is the SHA-256 of:
+  - `source_media.content_sha256`;
+  - for each stage: its version, model, model version, and `config_sha256` (a hash of the stage's config or policy file, e.g. S-3's per-segment fps policy).
+- Each stage is hashed with `model_dump(exclude_none=True)`. A minor version that adds an optional `StageVersion` field therefore does not change existing keys while the field is unset.
+- `pipeline_version` is left out, so a release that changes no stage keeps the cache.
+
+**Which run ids refer to**
+- `EventsFile` and `FactsFile` carry `provenance` and `tracking_cache_key`: the cache key of the tracking run whose `track_id`s they use. It is required for predicted files and null for ground truth. A ground-truth events file holds only ground-truth events.
+- `FactsFile.events_sha256` is `EventsFile.content_sha256()`, a SHA-256 of the events file's canonical JSON (not its bytes, so formatting does not matter). It is required when any fact cites event ids.
+- Any change to the events, including a coach's review, changes the hash, so facts must be recomputed after a review. Analytics is cheap to re-run.
+- `EventsFile.check_against(tracking_meta)` and `FactsFile.check_inputs(events, tracking_meta)` check everything that can be checked across files:
+  - the video hash;
+  - the tracking cache key;
+  - the events hash;
+  - that every evidence event id exists.
+
+**Coach review (P2-5)**
+- The coach sets `status` to `confirmed` or `rejected`.
+- A missed event the coach adds is stored in the predicted events file with `provenance=ground_truth`, `source=coach`, `status=confirmed` and `confidence=null`.
+- Relabelling or retiming an event is a future optional `review` object on `Event` (old type and time, coach's new values, timestamp). That is a minor version, added when P2-5 needs it.
+
+**Fact values** keep their JSON type: booleans stay booleans, integers stay integers. They are never coerced (`StrictBool | StrictInt | StrictFloat | StrictStr`).
+
 ### Samples
 - Valid and invalid samples live in `contracts/samples/{valid,invalid}/`. Every valid sample must validate. Every invalid sample must be rejected, and for its own stated reason.
 - Tracking samples are stored as JSON rows (`*.rows.json`) plus `*.meta.json`. The tests write the rows to Parquet with `write_tracking` and read them back. Parquet files are git-ignored repo-wide (`*.parquet`, decision D3), and readable JSON is easier to review.
@@ -53,4 +100,9 @@ Option 1.
   - the dev group (`contracts`, `pyarrow-stubs`);
   - pyright `include`;
   - pytest `testpaths`, so that `make test` collects the contract tests.
-- Full Pydantic validation of a 3-million-row match is slow, so `read_tracking` checks only the version and the Arrow schema. Row-level validation is for converters (P0-6), tests and debugging. If row rules must be enforced on full matches, P1 tasks should add a vectorised check (e.g. pyarrow compute), not per-row Pydantic.
+- Full Pydantic validation of a 3-million-row match is slow, so `read_tracking` checks only:
+  - the version;
+  - the Arrow schema;
+  - the file-level rules (row key, single `pass_kind`), which are vectorised.
+
+  Per-row rules (e.g. pitch x/y both set or both null) are checked by `TrackingRow` in converters (P0-6), tests and debugging. If they must be enforced on full matches, P1 tasks should add vectorised checks the same way, not per-row Pydantic.

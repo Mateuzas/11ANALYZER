@@ -8,10 +8,12 @@ from collections.abc import Iterable
 from enum import StrEnum
 from typing import Annotated, Self
 
-from pydantic import Field, model_validator
+from pydantic import Field, StrictBool, StrictFloat, StrictInt, StrictStr, model_validator
 
 from contracts.common import (
+    ContractError,
     PlayerRef,
+    Provenance,
     Sha256,
     Slug,
     Strict,
@@ -21,6 +23,7 @@ from contracts.common import (
     version_constraint,
 )
 from contracts.events import EventId, EventsFile
+from contracts.tracking import TrackingMeta
 
 FACTS_VERSION = "1.0.0"
 
@@ -75,7 +78,9 @@ class Fact(Strict):
         description="Stable: the same metric, scope and time range give the same id on re-runs."
     )
     metric: Slug = Field(examples=["turnovers", "average_position_x", "formation"])
-    value: int | float | str
+    value: StrictBool | StrictInt | StrictFloat | StrictStr = Field(
+        description="Keeps its JSON type: true stays a boolean, 14 an integer."
+    )
     unit: str | None = Field(default=None, examples=["m", "count", "%", "m/s"])
     scope: FactScope = FactScope()
     time_range: TimeRange | None = Field(default=None, description="Null means the whole match.")
@@ -93,12 +98,31 @@ class Claim(Strict):
 class FactsFile(Strict):
     schema_version: FactsVersion
     match_id: Slug
-    video_sha256: Sha256 = Field(description="Same as tracking meta video.content_sha256.")
+    provenance: Provenance = Field(
+        description="predicted: computed from pipeline output. ground_truth: from dataset labels."
+    )
+    video_sha256: Sha256 = Field(description="Same as tracking meta source_media.content_sha256.")
+    tracking_cache_key: Sha256 | None = Field(
+        description="TrackingMeta.cache_key() of the tracking run whose ids these facts use. "
+        "Required for predicted files, null for ground truth."
+    )
+    events_sha256: Sha256 | None = Field(
+        default=None,
+        description="EventsFile.content_sha256() of the events file the evidence event_ids "
+        "refer to. Required when any fact cites events.",
+    )
     analytics_version: str
     facts: list[Fact]
 
     @model_validator(mode="after")
-    def _unique_ids(self) -> Self:
+    def _consistent(self) -> Self:
+        predicted = self.provenance == Provenance.PREDICTED
+        if predicted != (self.tracking_cache_key is not None):
+            raise ValueError(
+                "tracking_cache_key is required for predicted files and null for ground truth"
+            )
+        if self.events_sha256 is None and any(f.evidence.event_ids for f in self.facts):
+            raise ValueError("events_sha256 is required when any fact cites event ids")
         seen: set[str] = set()
         for f in self.facts:
             if f.fact_id in seen:
@@ -119,3 +143,30 @@ class FactsFile(Strict):
         """Event ids used as evidence that are not in `events`."""
         known = {e.event_id for e in events.events}
         return {i for f in self.facts for i in f.evidence.event_ids if i not in known}
+
+    def check_inputs(
+        self, events: EventsFile | None = None, tracking: TrackingMeta | None = None
+    ) -> None:
+        """Raise ContractError unless these facts were computed from these inputs.
+
+        Checks everything checkable: video hash, tracking cache key, events hash, and that
+        every evidence event id exists.
+        """
+        problems: list[str] = []
+        if tracking is not None:
+            if self.video_sha256 != tracking.source_media.content_sha256:
+                problems.append("video_sha256 differs from tracking source_media.content_sha256")
+            key = tracking.cache_key() if tracking.run is not None else None
+            if self.tracking_cache_key != key:
+                problems.append("tracking_cache_key differs from the tracking run's cache_key()")
+        if events is not None:
+            if self.video_sha256 != events.video_sha256:
+                problems.append("video_sha256 differs from the events file")
+            if self.events_sha256 is not None and self.events_sha256 != events.content_sha256():
+                problems.append("events_sha256 differs from the events file's content_sha256()")
+            if self.tracking_cache_key != events.tracking_cache_key:
+                problems.append("tracking_cache_key differs from the events file")
+            if missing := self.missing_evidence_events(events):
+                problems.append(f"evidence cites unknown event ids {sorted(missing)}")
+        if problems:
+            raise ContractError("; ".join(problems))

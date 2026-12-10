@@ -3,8 +3,17 @@
   "match_id": "soccertrack_v2_sample",
   "provenance": "ground_truth",
   "source": "soccertrack_v2",
-  "video": {
+  "pass_kind": null,
+  "source_media": {
+    "kind": "video_file",
     "content_sha256": "c375e7bf776362b241cfabf5234a5515609d31588e5420468e6c231d66585f78",
+    "fps": 25.0,
+    "width": 3840,
+    "height": 2160,
+    "container": "mp4",
+    "codec": null
+  },
+  "video": {
     "fps": 25.0,
     "width": 3840,
     "height": 2160,

@@ -244,6 +244,10 @@
       "title": "Match Id",
       "type": "string"
     },
+    "provenance": {
+      "$ref": "#/$defs/Provenance",
+      "description": "predicted: pipeline output (may hold coach-added ground_truth events). ground_truth: a dataset's labels only."
+    },
     "schema_version": {
       "description": "Semantic version of the events contract this file follows.",
       "examples": [
@@ -253,8 +257,22 @@
       "title": "Schema Version",
       "type": "string"
     },
+    "tracking_cache_key": {
+      "anyOf": [
+        {
+          "description": "Lowercase hex SHA-256.",
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "TrackingMeta.cache_key() of the tracking run whose track_ids these events use. Required for predicted files, null for ground truth.",
+      "title": "Tracking Cache Key"
+    },
     "video_sha256": {
-      "description": "Same as tracking meta video.content_sha256.",
+      "description": "Same as tracking meta source_media.content_sha256.",
       "pattern": "^[0-9a-f]{64}$",
       "title": "Video Sha256",
       "type": "string"
@@ -263,7 +281,9 @@
   "required": [
     "schema_version",
     "match_id",
+    "provenance",
     "video_sha256",
+    "tracking_cache_key",
     "events"
   ],
   "title": "EventsFile",

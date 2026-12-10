@@ -187,7 +187,7 @@
     "identity_conf": null,
     "pitch_conf": 0.71,
     "interpolated": false,
-    "pass_kind": "scout",
+    "pass_kind": "detail",
     "provenance": "predicted",
     "source": "pipeline"
   }

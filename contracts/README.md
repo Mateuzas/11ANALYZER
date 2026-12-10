@@ -21,7 +21,15 @@ The data shapes every part of the Football Tactics Analyzer reads and writes. Ea
 - which pass produced it (scout or detail);
 - whether it is a pipeline guess or a dataset's ground-truth label.
 
-A small metadata file next to the table describes the video (fingerprint, frame rate, size), the pitch size, which goal team A attacks in each half, and the exact stage and model versions. Those versions form the cache key.
+One file holds one pass, so scout and detail output are separate files. Within a file, each (frame, track id) pair appears once.
+
+A small metadata file next to the table describes:
+- the original input: a video file or a folder of frames, with its fingerprint, frame rate and size;
+- the normalised stream the pipeline analysed (frame numbers count in it; seconds are the master clock);
+- the pitch size, and which goal team A attacks in each half;
+- the exact stage and model versions and config hashes.
+
+The fingerprint, versions and config hashes form the cache key.
 
 ```json
 {"frame": 0, "t_s": 0.0, "object_class": "player", "track_id": 7, "identity_id": 104,
@@ -38,7 +46,9 @@ A small metadata file next to the table describes the video (fingerprint, frame 
 - the team, and the players involved with their role (actor, receiver, opponent);
 - where it started and ended on the pitch;
 - how confident the pipeline is;
-- a status: detected by the pipeline, then confirmed or rejected by the coach. Reviewed events export as labelled data.
+- a status: detected by the pipeline, then confirmed or rejected by the coach. Reviewed events export as labelled data. An event the coach adds is stored as ground truth with source `coach`.
+
+The file also records which tracking run its track ids belong to (that run's cache key).
 
 ```json
 {"event_id": "ev_000002", "type": "turnover", "subtype": null, "start_s": 75.4, "end_s": 75.4,
@@ -55,7 +65,7 @@ A small metadata file next to the table describes the video (fingerprint, frame 
 - the time range it covers;
 - its evidence: the event ids and video clip times that prove it.
 
-The LLM never measures anything. Every sentence it writes is a `Claim` that cites one or more fact ids, and `FactsFile.unknown_citations(claims)` lets CI reject a citation that does not exist.
+The file records which tracking run and which events file it was computed from, and `FactsFile.check_inputs` verifies both. The LLM never measures anything. Every sentence it writes is a `Claim` that cites one or more fact ids, and `FactsFile.unknown_citations(claims)` lets CI reject a citation that does not exist.
 
 ```json
 {"fact_id": "f_team_a_turnovers_zone_14", "metric": "turnovers", "value": 14, "unit": "count",

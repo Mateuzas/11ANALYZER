@@ -50,9 +50,12 @@ def version_constraint(supported: str, schema: str) -> Any:
 
 
 class Strict(BaseModel):
-    """Base model: unknown fields are an error, so typos never pass silently."""
+    """Base model: unknown fields are an error, so typos never pass silently; NaN and
+    infinity are rejected in every float."""
 
-    model_config = ConfigDict(extra="forbid", frozen=True, use_enum_values=True)
+    model_config = ConfigDict(
+        extra="forbid", frozen=True, use_enum_values=True, allow_inf_nan=False
+    )
 
 
 class Team(StrEnum):

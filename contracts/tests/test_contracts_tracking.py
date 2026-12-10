@@ -16,9 +16,13 @@ from contracts.common import ContractError
 from contracts.tracking import (
     TRACKING_ARROW_SCHEMA,
     TRACKING_VERSION,
+    StageVersion,
     TrackingMeta,
     TrackingRow,
+    frame_sequence_sha256,
     read_tracking,
+    rows_to_table,
+    stage_fingerprint,
     write_tracking,
 )
 from pydantic import ValidationError
@@ -71,7 +75,9 @@ def test_arrow_schema_carries_the_version() -> None:
     assert TRACKING_VERSION == "1.0.0"
 
 
-@pytest.mark.parametrize("name", ["tracking_predicted", "tracking_ground_truth"])
+@pytest.mark.parametrize(
+    "name", ["tracking_predicted", "tracking_gt_soccertrack_v2", "tracking_gt_soccernet_gsr"]
+)
 def test_sample_rows_round_trip_through_parquet(name: str, tmp_path: Path) -> None:
     rows = [TrackingRow.model_validate(r) for r in _rows(name)]
     path = tmp_path / "tracking.parquet"
@@ -128,6 +134,12 @@ def test_reader_refuses_missing_column(tmp_path: Path) -> None:
         ({"frame": -1}, "greater than or equal to 0"),
         ({"team": "home"}, "team"),
         ({"surprise": 1}, "Extra inputs are not permitted"),
+        ({"pitch_x_m": float("inf")}, "finite number"),
+        ({"pitch_y_m": float("nan")}, "finite number"),
+        ({"bbox_x": float("inf")}, "finite number"),
+        ({"bbox_h": float("nan")}, "finite number"),
+        ({"t_s": float("inf")}, "finite number"),
+        ({"t_s": float("nan")}, "finite number"),
     ],
 )
 def test_row_rules(overrides: dict[str, Any], message: str) -> None:
@@ -158,12 +170,12 @@ def test_cache_key_depends_on_video_and_stage_versions() -> None:
     raw["run"]["stages"]["detection"]["version"] = "9.9.9"
     assert TrackingMeta.model_validate(raw).cache_key() != a.cache_key()
     raw = _meta()
-    raw["video"]["content_sha256"] = "f" * 64
+    raw["source_media"]["content_sha256"] = "f" * 64
     assert TrackingMeta.model_validate(raw).cache_key() != a.cache_key()
 
 
 def test_ground_truth_meta_has_no_run_and_no_cache_key() -> None:
-    meta = TrackingMeta.model_validate(_meta("tracking_ground_truth"))
+    meta = TrackingMeta.model_validate(_meta("tracking_gt_soccertrack_v2"))
     assert meta.run is None
     with pytest.raises(ContractError, match="ground truth"):
         meta.cache_key()
@@ -174,3 +186,92 @@ def test_meta_rejects_overlapping_periods() -> None:
     raw["periods"][1]["start_frame"] = raw["periods"][0]["end_frame"] - 1
     with pytest.raises(ValidationError, match="periods"):
         TrackingMeta.model_validate(raw)
+
+
+# --- Row key and pass kind (one pass per file; key = (frame, track_id)) --------------------
+
+
+def test_writer_refuses_duplicate_frame_and_track_id(tmp_path: Path) -> None:
+    row = TrackingRow.model_validate(_row())
+    with pytest.raises(ContractError, match=r"duplicate \(frame, track_id\)"):
+        write_tracking([row, row], tmp_path / "t.parquet")
+
+
+def test_writer_refuses_mixed_pass_kinds(tmp_path: Path) -> None:
+    detail = TrackingRow.model_validate(_row())
+    scout = TrackingRow.model_validate(_row(frame=999, pass_kind="scout"))
+    with pytest.raises(ContractError, match="one pass_kind per file"):
+        write_tracking([detail, scout], tmp_path / "t.parquet")
+
+
+def test_reader_refuses_duplicate_frame_and_track_id(tmp_path: Path) -> None:
+    path = tmp_path / "t.parquet"
+    row = TrackingRow.model_validate(_row()).model_dump(mode="json")
+    pq.write_table(pa.Table.from_pylist([row, row], schema=TRACKING_ARROW_SCHEMA), path)
+    with pytest.raises(ContractError, match=r"duplicate \(frame, track_id\)"):
+        read_tracking(path)
+
+
+def test_same_track_in_different_frames_is_fine() -> None:
+    rows = [TrackingRow.model_validate(_row(frame=f)) for f in (0, 1, 2)]
+    assert rows_to_table(rows).num_rows == 3
+
+
+@pytest.mark.parametrize(
+    ("provenance", "pass_kind"), [("predicted", None), ("ground_truth", "detail")]
+)
+def test_meta_pass_kind_matches_provenance(provenance: str, pass_kind: str | None) -> None:
+    raw = _meta() if provenance == "predicted" else _meta("tracking_gt_soccertrack_v2")
+    raw["pass_kind"] = pass_kind
+    with pytest.raises(ValidationError, match="pass_kind"):
+        TrackingMeta.model_validate(raw)
+
+
+# --- Analysis stream versus source media ---------------------------------------------------
+
+
+def test_period_must_end_within_the_analysis_stream() -> None:
+    raw = _meta()
+    raw["periods"][-1]["end_frame"] = raw["video"]["frame_count"] + 1
+    with pytest.raises(ValidationError, match="frame_count"):
+        TrackingMeta.model_validate(raw)
+
+
+def test_ground_truth_gsr_sample_is_a_frame_sequence() -> None:
+    meta = TrackingMeta.model_validate(_meta("tracking_gt_soccernet_gsr"))
+    assert meta.source_media.kind == "frame_sequence"
+
+
+def test_frame_sequence_hash_is_order_independent_and_content_sensitive(tmp_path: Path) -> None:
+    a, b = tmp_path / "000001.jpg", tmp_path / "000002.jpg"
+    a.write_bytes(b"first")
+    b.write_bytes(b"second")
+    h = frame_sequence_sha256([a, b])
+    assert h == frame_sequence_sha256([b, a])
+    assert len(h) == 64
+    b.write_bytes(b"changed")
+    assert frame_sequence_sha256([a, b]) != h
+
+
+# --- Cache key ------------------------------------------------------------------------------
+
+
+def test_cache_key_depends_on_stage_config() -> None:
+    a = TrackingMeta.model_validate(_meta())
+    raw = _meta()
+    raw["run"]["stages"]["detection"]["config_sha256"] = "c" * 64
+    assert TrackingMeta.model_validate(raw).cache_key() != a.cache_key()
+
+
+class _StageVersionV1_1(StageVersion):
+    """Simulates a future minor version that adds an optional field."""
+
+    new_optional: str | None = None
+
+
+def test_adding_an_unset_optional_stage_field_keeps_the_cache_key() -> None:
+    old = StageVersion(version="1.0.0", model="m", model_version="1")
+    new = _StageVersionV1_1(version="1.0.0", model="m", model_version="1")
+    assert stage_fingerprint(new) == stage_fingerprint(old)
+    changed = _StageVersionV1_1(version="1.0.0", model="m", model_version="1", new_optional="x")
+    assert stage_fingerprint(changed) != stage_fingerprint(old)

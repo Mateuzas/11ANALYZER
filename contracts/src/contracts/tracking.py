@@ -4,6 +4,9 @@
 
 Files travel in pairs: `<name>.parquet` (rows, see `TrackingRow`) and `<name>.meta.json`
 (`TrackingMeta`). Pitch coordinates follow docs/adr/0002-pitch-coordinate-system.md.
+
+One file holds the output of ONE pass (scout or detail), across all its segments. The row key is
+`(frame, track_id)`, unique within a file (docs/adr/0001).
 """
 
 import hashlib
@@ -58,10 +61,12 @@ class PassKind(StrEnum):
 class TrackingRow(Strict):
     """One object in one processed frame. Field order is the Parquet column order."""
 
-    frame: int = Field(ge=0, description="Frame index in the source video, from 0.")
-    t_s: Seconds
+    frame: int = Field(
+        ge=0, description="Index in the normalised analysis stream (at video.fps), from 0."
+    )
+    t_s: Seconds = Field(description="Canonical time: seconds from the start of the video.")
     object_class: ObjectClass
-    track_id: int = Field(ge=0, description="Tracker id; unique per object within one file.")
+    track_id: int = Field(ge=0, description="Tracker id; (frame, track_id) is unique per file.")
     identity_id: int | None = Field(
         default=None, ge=0, description="Stitched whole-match player identity (task P3-5)."
     )
@@ -88,7 +93,8 @@ class TrackingRow(Strict):
         default=False, description="True if filled in between detections, not detected."
     )
     pass_kind: PassKind | None = Field(
-        default=None, description="Required for predicted rows; null for ground truth."
+        default=None,
+        description="Required for predicted rows; null for ground truth. One value per file.",
     )
     provenance: Provenance
     source: Slug = Field(description="`pipeline`, or the dataset name for ground truth.")
@@ -137,12 +143,32 @@ TRACKING_ARROW_SCHEMA = pa.schema(
 )
 
 
-def write_tracking(rows: Iterable[TrackingRow], path: Path) -> None:
-    """Write validated rows to Parquet, with the contract version in the file metadata."""
+def check_rows(table: pa.Table) -> None:
+    """File-level row rules: one pass_kind per file, and (frame, track_id) is unique."""
+    kinds = table.column("pass_kind").unique().to_pylist()
+    if len(kinds) > 1:
+        raise ContractError(f"one pass_kind per file; found {sorted(str(k) for k in kinds)}")
+    counts = table.group_by(["frame", "track_id"]).aggregate([("frame", "count")])
+    if counts.num_rows != table.num_rows:
+        dup = next(r for r in counts.to_pylist() if r["frame_count"] > 1)
+        raise ContractError(
+            f"duplicate (frame, track_id) rows, e.g. frame {dup['frame']}, "
+            f"track_id {dup['track_id']}"
+        )
+
+
+def rows_to_table(rows: Iterable[TrackingRow]) -> pa.Table:
+    """Build the Arrow table for validated rows, checking the file-level row rules."""
     table = pa.Table.from_pylist(
         [r.model_dump(mode="json") for r in rows], schema=TRACKING_ARROW_SCHEMA
     )
-    pq.write_table(table, path)
+    check_rows(table)
+    return table
+
+
+def write_tracking(rows: Iterable[TrackingRow], path: Path) -> None:
+    """Write validated rows to Parquet, with the contract version in the file metadata."""
+    pq.write_table(rows_to_table(rows), path)
 
 
 def _describe(schema: pa.Schema) -> dict[str, str]:
@@ -151,9 +177,10 @@ def _describe(schema: pa.Schema) -> dict[str, str]:
 
 
 def read_tracking(path: Path) -> pa.Table:
-    """Read a tracking Parquet file, refusing unknown versions and schema drift.
+    """Read a tracking Parquet file, refusing unknown versions, schema drift and broken keys.
 
-    Checks the schema only (cheap). Validate rows with `TrackingRow` in tests and converters.
+    Checks the schema and file-level row rules (cheap, vectorised). Validate single rows with
+    `TrackingRow` in tests and converters.
     """
     schema = pq.read_schema(path)
     found = (schema.metadata or {}).get(_VERSION_KEY)
@@ -170,10 +197,22 @@ def read_tracking(path: Path) -> pa.Table:
         ]
         problems += [f"unexpected column `{h}`" for n, h in have.items() if n not in want]
         raise ContractError(f"{path}: tracking schema mismatch: " + "; ".join(problems))
-    return pq.read_table(path)
+    table = pq.read_table(path)
+    check_rows(table)
+    return table
 
 
 # --- Metadata JSON -------------------------------------------------------------------------
+
+
+def frame_sequence_sha256(files: Iterable[Path]) -> str:
+    """`content_sha256` for a frame-sequence source (e.g. a SoccerNet GSR JPEG folder).
+
+    SHA-256 over one line per file, sorted by file name: `<name>\t<sha256 of bytes>\n`.
+    Only the file name counts, not its folder, so moving the folder keeps the hash.
+    """
+    lines = sorted(f"{f.name}\t{hashlib.sha256(f.read_bytes()).hexdigest()}\n" for f in files)
+    return hashlib.sha256("".join(lines).encode()).hexdigest()
 
 
 class AttackDirection(StrEnum):
@@ -181,8 +220,29 @@ class AttackDirection(StrEnum):
     NEGATIVE_X = "negative_x"
 
 
+class SourceKind(StrEnum):
+    VIDEO_FILE = "video_file"
+    FRAME_SEQUENCE = "frame_sequence"
+
+
+class SourceMedia(Strict):
+    """The original input, before ingest normalises it."""
+
+    kind: SourceKind
+    content_sha256: Sha256 = Field(
+        description="video_file: SHA-256 of the file bytes. frame_sequence: "
+        "`frame_sequence_sha256` (sorted `<name>\\t<sha256>` lines)."
+    )
+    fps: float = Field(gt=0, description="Source frame rate (nominal or average if variable).")
+    width: int = Field(gt=0, description="Pixels.")
+    height: int = Field(gt=0, description="Pixels.")
+    container: str | None = Field(default=None, examples=["mp4", "mkv"])
+    codec: str | None = Field(default=None, examples=["h264", "hevc", "jpeg"])
+
+
 class Video(Strict):
-    content_sha256: Sha256 = Field(description="SHA-256 of the video file bytes.")
+    """The normalised analysis stream that `frame` indexes. `bbox_*` are in its pixels."""
+
     fps: float = Field(gt=0)
     width: int = Field(gt=0, description="Pixels.")
     height: int = Field(gt=0, description="Pixels.")
@@ -215,6 +275,15 @@ class StageVersion(Strict):
     version: str = Field(description="Version of the stage code.")
     model: str | None = None
     model_version: str | None = None
+    config_sha256: Sha256 | None = Field(
+        default=None, description="SHA-256 of the stage's config/policy file, if it has one."
+    )
+
+
+def stage_fingerprint(stage: StageVersion) -> dict[str, Any]:
+    """What a stage contributes to the cache key. Unset (None) fields are left out, so a
+    minor version adding an optional field does not change existing keys."""
+    return stage.model_dump(exclude_none=True)
 
 
 class RunInfo(Strict):
@@ -229,6 +298,10 @@ class TrackingMeta(Strict):
     match_id: Slug
     provenance: Provenance
     source: Slug = Field(description="`pipeline`, or the dataset name for ground truth.")
+    pass_kind: PassKind | None = Field(
+        description="The one pass this file holds; required for predicted, null for ground truth."
+    )
+    source_media: SourceMedia
     video: Video
     pitch: Pitch = Pitch()
     coordinate_system: Literal["pitch_centre_v1"] = Field(
@@ -241,19 +314,27 @@ class TrackingMeta(Strict):
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
-        if self.provenance == Provenance.PREDICTED and self.run is None:
+        predicted = self.provenance == Provenance.PREDICTED
+        if predicted and self.run is None:
             raise ValueError("run is required when provenance is predicted")
+        if predicted != (self.pass_kind is not None):
+            raise ValueError("pass_kind is required for predicted files and null for ground truth")
         for a, b in zip(self.periods, self.periods[1:], strict=False):
             if b.start_frame < a.end_frame or b.period <= a.period:
                 raise ValueError("periods must be in order and must not overlap")
+        if self.periods[-1].end_frame > self.video.frame_count:
+            raise ValueError("periods must end within video.frame_count")
         return self
 
     def cache_key(self) -> str:
-        """Content cache key: video hash + every stage and model version (not pipeline_version)."""
+        """Content cache key: source content hash + every stage's version, model and config.
+
+        Not pipeline_version: a release that changes no stage keeps the cache.
+        """
         if self.run is None:
             raise ContractError("ground truth files have no run, so no cache key")
         payload = {
-            "video": self.video.content_sha256,
-            "stages": {k: v.model_dump() for k, v in self.run.stages.items()},
+            "source": self.source_media.content_sha256,
+            "stages": {k: stage_fingerprint(v) for k, v in self.run.stages.items()},
         }
         return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()

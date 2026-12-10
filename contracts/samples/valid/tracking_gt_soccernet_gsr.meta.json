@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0.0",
+  "match_id": "soccernet_gsr_sample",
+  "provenance": "ground_truth",
+  "source": "soccernet_gsr",
+  "pass_kind": null,
+  "source_media": {
+    "kind": "frame_sequence",
+    "content_sha256": "3e859ef2b27c7da8960f52765aa51c933a9371d5428cd7c8e5930f67e159a471",
+    "fps": 25.0,
+    "width": 1920,
+    "height": 1080,
+    "container": null,
+    "codec": "jpeg"
+  },
+  "video": {
+    "fps": 25.0,
+    "width": 1920,
+    "height": 1080,
+    "frame_count": 750
+  },
+  "pitch": {
+    "length_m": 105.0,
+    "width_m": 68.0
+  },
+  "coordinate_system": "pitch_centre_v1",
+  "periods": [
+    {
+      "period": 1,
+      "start_frame": 0,
+      "end_frame": 750,
+      "team_a_attacks": "negative_x"
+    }
+  ],
+  "run": null
+}

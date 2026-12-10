@@ -114,7 +114,7 @@
       "title": "Det Conf"
     },
     "frame": {
-      "description": "Frame index in the source video, from 0.",
+      "description": "Index in the normalised analysis stream (at video.fps), from 0.",
       "minimum": 0,
       "title": "Frame",
       "type": "integer"
@@ -194,7 +194,7 @@
         }
       ],
       "default": null,
-      "description": "Required for predicted rows; null for ground truth."
+      "description": "Required for predicted rows; null for ground truth. One value per file."
     },
     "pitch_conf": {
       "anyOf": [
@@ -248,7 +248,7 @@
       "type": "string"
     },
     "t_s": {
-      "description": "Seconds from the start of the video.",
+      "description": "Canonical time: seconds from the start of the video.",
       "minimum": 0.0,
       "title": "T S",
       "type": "number"
@@ -271,7 +271,7 @@
       "title": "Team Conf"
     },
     "track_id": {
-      "description": "Tracker id; unique per object within one file.",
+      "description": "Tracker id; (frame, track_id) is unique per file.",
       "minimum": 0,
       "title": "Track Id",
       "type": "integer"

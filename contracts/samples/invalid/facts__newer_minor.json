@@ -1,7 +1,10 @@
 {
   "schema_version": "1.1.0",
   "match_id": "sample_match",
+  "provenance": "predicted",
   "video_sha256": "2c1bcf2cb80c5b28b16650f3d02c1e6f427b2576e283ac66de16fa636b9fc714",
+  "tracking_cache_key": "46bd79bf4c76f24f799d93d6948c662117e1fe76b579ba8100bb9ae34fc7e2ef",
+  "events_sha256": "57e5f40f0db1d6ce8dc856ffc56c81b041d6a69ddb1a8b0c2cf342a1af04e67e",
   "analytics_version": "0.1.0",
   "facts": [
     {
