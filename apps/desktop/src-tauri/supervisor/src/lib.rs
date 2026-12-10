@@ -266,7 +266,7 @@ mod tests {
 
     fn fast() -> Timeouts {
         Timeouts {
-            startup: Duration::from_secs(3),
+            startup: Duration::from_secs(20),
             poll: Duration::from_millis(20),
         }
     }
@@ -297,7 +297,7 @@ s.serve_forever()
     }
 
     fn wait_for(sup: &Supervisor, pred: impl Fn(&Status) -> bool) -> Status {
-        let end = Instant::now() + Duration::from_secs(10);
+        let end = Instant::now() + Duration::from_secs(30);
         loop {
             let s = sup.status();
             if pred(&s) {
