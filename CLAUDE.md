@@ -21,12 +21,13 @@ The full plan, with every task id, acceptance criterion and dependency, is `docs
 ## Commands
 Run from the repo root (Python via uv, Python 3.12):
 - `make setup`: `uv sync` and install the pre-commit hook
-- `make lint`: ruff check, ruff format --check, pyright (strict on `pipeline` and `analytics`)
+- `make lint`: ruff check, ruff format --check, pyright (strict on `pipeline` and `analytics`); cargo fmt --check and clippy; tsc and biome for `apps/desktop`
 - `make format`: auto-fix and format
-- `make test`: pytest over every workspace member
+- `make test`: pytest over every workspace member; cargo test (sidecar supervisor); vitest (desktop UI)
 - `make hooks`: run all pre-commit hooks on all files (CI runs this)
 - `make wheels`: build wheels for every workspace member into `dist/`
-- `make eval` (golden sets, P0-6), `make bench` (sustained full-match benchmark, P0-5/PF-1), `make app` (build the Mac app, P0-4): stubs that exit 1 with `not implemented yet` until their task lands
+- `make eval` (golden sets, P0-6), `make bench` (sustained full-match benchmark, P0-5/PF-1): stubs that exit 1 with `not implemented yet` until their task lands
+- `make app`: freeze the pipeline sidecar with PyInstaller, then build the ad-hoc signed `.app` (Apple Silicon Mac, needs rustup; pnpm runs through corepack)
 
 ## Branches and PRs
 One task = one branch = one PR. Branch name: `<task-id>-<short-slug>` (e.g. `p1-4-detection-tracking`). The PR title starts with the task id. The PR body uses the report template in `docs/agents/REPORT_TEMPLATE.md`.

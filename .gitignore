@@ -56,3 +56,8 @@ test-results/
 
 # --- uv / pyright ---
 .pyright/
+
+# --- Desktop app build outputs ---
+apps/desktop/dist/
+apps/desktop/src-tauri/binaries/
+apps/desktop/src-tauri/gen/
