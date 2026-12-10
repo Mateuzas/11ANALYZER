@@ -1,27 +1,28 @@
-# Lead architect package: Football Tactics Analyzer
+# Football Tactics Analyzer
 
-Everything your lead agent needs to run the build with a team of subagents.
+A macOS desktop app (Apple Silicon first) for semi-pro football clubs. The owner imports a match video, picks a team, and gets an interactive tactical report: formation, team shape, strengths, weaknesses, player analysis, and video clips proving every finding. Processing runs locally. The full plan is in `docs/PLAN.md`, as amended by `docs/DECISIONS.md`.
 
-## What's inside
-| File | What it is |
+## Local setup
+1. Install [Homebrew](https://brew.sh) if you do not have it.
+2. `brew install uv` (uv fetches Python 3.12 itself).
+3. `git clone git@github.com:Mateuzas/11ANALYZER.git && cd 11ANALYZER`
+4. `make setup` (installs dependencies and the git pre-commit hook).
+5. `make lint` to check code style and types.
+6. `make test` to run the tests.
+
+Dev Container: `.devcontainer/` gives a Python 3.12 + uv + Node LTS environment. It is Linux, so Core ML does not run inside it; use it for lint and tests only.
+
+## Make targets
+| Target | What it does |
 |---|---|
-| `CLAUDE.md` | Project rules every agent reads automatically (Claude Code loads it from the repo root) |
-| `LEAD_ARCHITECT.md` | The lead's role and operating procedure: board, dispatch, retries, review gates |
-| `KICKOFF_PROMPT.md` | The first message to paste into the lead's session |
-| `.claude/agents/*.md` | 10 subagent definitions, each with a FIXED model (opus / sonnet / haiku) |
-| `docs/PLAN.md` | The full build plan, exported from the plan doc on 10 Dec 2026 (diagrams are left out; see the live doc) |
-| `docs/agents/BRIEF_TEMPLATE.md` | What the lead gives a subagent |
-| `docs/agents/REPORT_TEMPLATE.md` | What a subagent gives back |
+| `make help` | List targets (default) |
+| `make setup` | `uv sync` and install the pre-commit hook |
+| `make lint` | ruff check, ruff format --check, pyright |
+| `make format` | Auto-fix and format |
+| `make test` | pytest over every workspace member |
+| `make eval` | Golden-set evaluation (stub, task P0-6, exits 1) |
+| `make bench` | Full-match benchmark (stub, task P0-5/PF-1, exits 1) |
+| `make app` | Build the Mac app (stub, task P0-4, exits 1) |
 
-## How to use it
-1. Create an empty private GitHub repo and clone it onto your Mac.
-2. Copy everything in this folder into the repo root (including the hidden `.claude/` folder), then commit and push.
-3. Install the plugins the skills research recommended, at least superpowers and ponytail (from their original repos only).
-4. Open Claude Code in the repo root, run `/model opus`, and set effort to high.
-5. Paste the contents of `KICKOFF_PROMPT.md` as your first message.
-6. Review its board and plan, then give the go-ahead.
-
-## Why the models are fixed per agent
-Each agent type has its model in its own file, so model choice is never improvised mid-project. A failed task is retried by a fresh agent of the same type, and nothing is lost: the work is on the branch, and the new brief carries every earlier failure report. After three failures the lead diagnoses the problem itself, then rewrites the brief, splits the task, or asks you. Only you can approve Claude Fable 5.2 for a stuck task.
-
-Model aliases (`opus`, `sonnet`, `haiku`) resolve to the newest model in each family: Opus 5.5, Sonnet 5.5 and Haiku 5.5 as of December 2026.
+## Working with the agent team
+Read `CLAUDE.md` first (rules for every agent). The lead's procedure is in [LEAD_ARCHITECT.md](LEAD_ARCHITECT.md), the first prompt is [KICKOFF_PROMPT.md](KICKOFF_PROMPT.md), and the task board is [docs/BOARD.md](docs/BOARD.md).
