@@ -3,15 +3,15 @@
 The lead architect updates this board after every dispatch, report, review and merge. Statuses: todo · ready · in progress · in review · waiting on Matas · done · deferred.
 A task is **ready** only when every task it depends on is merged. Plan amendments are in `docs/DECISIONS.md` (D1–D4).
 
-_Last updated: 10 Dec 2026, P0-1 merged (PR #1)_
+_Last updated: 10 Dec 2026, P0-3 merged (PR #2); P0-2 waiting on Matas_
 
 ## Phase 0: Foundations
 | Id | Agent | Status | Depends on | Branch | PR | Attempts | Notes |
 |---|---|---|---|---|---|---|---|
 | P0-1 | devops-engineer | done | none | `p0-1-repo-scaffold` | #1 | 1 | Runs alone |
 | P0-2 | architect | waiting on Matas | P0-1 | `p0-2-contracts` | #3 | 1 | Contracts: tracking, events, facts. Report view model left to U-2. Human gate |
-| P0-3 | devops-engineer | in progress | P0-1 | `p0-3-ci` | #2 | 1 | In parallel with P0-2. macOS runners are free (D3) |
-| P0-4 | desktop-engineer | todo | P0-3 | | | 0 | Ad-hoc signed, not notarized (D2) |
+| P0-3 | devops-engineer | done | P0-1 | `p0-3-ci` | #2 | 1 | In parallel with P0-2. macOS runners are free (D3) |
+| P0-4 | desktop-engineer | ready | P0-3 | | | 0 | Ad-hoc signed, not notarized (D2) |
 | P0-5 | devops-engineer | todo | P0-4 | | | 0 | Proposed: 25% full-match criterion moves to P1-10/PF-7 (no pipeline exists yet) |
 | P0-6 | ml-engineer | todo | P0-2 | | | 0 | SoccerNet GSR + SoccerTrack v2; no hand-labelling (D4) |
 | U-1 | designer | todo | P0-2 | | | 0 | Human gate: prototype approval |
