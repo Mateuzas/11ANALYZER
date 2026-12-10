@@ -275,3 +275,36 @@ def test_adding_an_unset_optional_stage_field_keeps_the_cache_key() -> None:
     assert stage_fingerprint(new) == stage_fingerprint(old)
     changed = _StageVersionV1_1(version="1.0.0", model="m", model_version="1", new_optional="x")
     assert stage_fingerprint(changed) != stage_fingerprint(old)
+
+
+# --- Review 2: cache key covers pass and analysis stream; rows match meta -------------------
+
+
+def test_scout_and_detail_files_of_one_run_have_different_cache_keys() -> None:
+    detail = TrackingMeta.model_validate(_meta())
+    raw = _meta()
+    raw["pass_kind"] = "scout"
+    assert TrackingMeta.model_validate(raw).cache_key() != detail.cache_key()
+
+
+@pytest.mark.parametrize(("field", "value"), [("fps", 12.5), ("width", 1280), ("height", 720)])
+def test_cache_key_depends_on_the_analysis_stream(field: str, value: float) -> None:
+    a = TrackingMeta.model_validate(_meta())
+    raw = _meta()
+    raw["video"][field] = value
+    assert TrackingMeta.model_validate(raw).cache_key() != a.cache_key()
+
+
+def test_writer_and_reader_check_rows_against_meta_pass_kind(tmp_path: Path) -> None:
+    meta = TrackingMeta.model_validate(_meta())
+    scout_raw = _meta()
+    scout_raw["pass_kind"] = "scout"
+    scout_meta = TrackingMeta.model_validate(scout_raw)
+    rows = [TrackingRow.model_validate(_row())]  # detail rows
+    path = tmp_path / "t.parquet"
+    write_tracking(rows, path, meta)
+    assert read_tracking(path, meta).num_rows == 1
+    with pytest.raises(ContractError, match="meta.pass_kind"):
+        write_tracking(rows, tmp_path / "u.parquet", scout_meta)
+    with pytest.raises(ContractError, match="meta.pass_kind"):
+        read_tracking(path, scout_meta)

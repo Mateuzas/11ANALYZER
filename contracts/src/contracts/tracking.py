@@ -143,11 +143,16 @@ TRACKING_ARROW_SCHEMA = pa.schema(
 )
 
 
-def check_rows(table: pa.Table) -> None:
-    """File-level row rules: one pass_kind per file, and (frame, track_id) is unique."""
+def check_rows(table: pa.Table, meta: "TrackingMeta | None" = None) -> None:
+    """File-level row rules: one pass_kind per file (equal to meta.pass_kind when a meta is
+    given), and (frame, track_id) is unique."""
     kinds = table.column("pass_kind").unique().to_pylist()
     if len(kinds) > 1:
         raise ContractError(f"one pass_kind per file; found {sorted(str(k) for k in kinds)}")
+    if meta is not None and kinds and kinds[0] != meta.pass_kind:
+        raise ContractError(
+            f"rows have pass_kind {kinds[0]} but meta.pass_kind is {meta.pass_kind}"
+        )
     counts = table.group_by(["frame", "track_id"]).aggregate([("frame", "count")])
     if counts.num_rows != table.num_rows:
         dup = next(r for r in counts.to_pylist() if r["frame_count"] > 1)
@@ -157,18 +162,21 @@ def check_rows(table: pa.Table) -> None:
         )
 
 
-def rows_to_table(rows: Iterable[TrackingRow]) -> pa.Table:
+def rows_to_table(rows: Iterable[TrackingRow], meta: "TrackingMeta | None" = None) -> pa.Table:
     """Build the Arrow table for validated rows, checking the file-level row rules."""
     table = pa.Table.from_pylist(
         [r.model_dump(mode="json") for r in rows], schema=TRACKING_ARROW_SCHEMA
     )
-    check_rows(table)
+    check_rows(table, meta)
     return table
 
 
-def write_tracking(rows: Iterable[TrackingRow], path: Path) -> None:
-    """Write validated rows to Parquet, with the contract version in the file metadata."""
-    pq.write_table(rows_to_table(rows), path)
+def write_tracking(
+    rows: Iterable[TrackingRow], path: Path, meta: "TrackingMeta | None" = None
+) -> None:
+    """Write validated rows to Parquet, with the contract version in the file metadata.
+    Pass the file's meta to also check the rows' pass_kind against it."""
+    pq.write_table(rows_to_table(rows, meta), path)
 
 
 def _describe(schema: pa.Schema) -> dict[str, str]:
@@ -176,7 +184,7 @@ def _describe(schema: pa.Schema) -> dict[str, str]:
     return {n: str(cast("pa.Field[Any]", schema.field(n))) for n in schema.names}
 
 
-def read_tracking(path: Path) -> pa.Table:
+def read_tracking(path: Path, meta: "TrackingMeta | None" = None) -> pa.Table:
     """Read a tracking Parquet file, refusing unknown versions, schema drift and broken keys.
 
     Checks the schema and file-level row rules (cheap, vectorised). Validate single rows with
@@ -198,7 +206,7 @@ def read_tracking(path: Path) -> pa.Table:
         problems += [f"unexpected column `{h}`" for n, h in have.items() if n not in want]
         raise ContractError(f"{path}: tracking schema mismatch: " + "; ".join(problems))
     table = pq.read_table(path)
-    check_rows(table)
+    check_rows(table, meta)
     return table
 
 
@@ -327,7 +335,8 @@ class TrackingMeta(Strict):
         return self
 
     def cache_key(self) -> str:
-        """Content cache key: source content hash + every stage's version, model and config.
+        """Content cache key: source content hash, pass kind, analysis stream fps and size,
+        and every stage's version, model and config.
 
         Not pipeline_version: a release that changes no stage keeps the cache.
         """
@@ -335,6 +344,8 @@ class TrackingMeta(Strict):
             raise ContractError("ground truth files have no run, so no cache key")
         payload = {
             "source": self.source_media.content_sha256,
+            "pass_kind": self.pass_kind,
+            "video": self.video.model_dump(include={"fps", "width", "height"}),
             "stages": {k: stage_fingerprint(v) for k, v in self.run.stages.items()},
         }
         return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()

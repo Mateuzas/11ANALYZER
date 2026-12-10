@@ -170,3 +170,18 @@ def test_fact_value_keeps_its_type(value: object, kind: type) -> None:
     raw["facts"][0]["value"] = value
     fact = FactsFile.model_validate_json(json.dumps(raw)).facts[0]
     assert type(fact.value) is kind
+
+
+class _EventsFileV1_1(EventsFile):
+    """Simulates a future minor version that adds an optional field."""
+
+    review_note: str | None = None
+
+
+def test_events_hash_ignores_unset_optional_fields() -> None:
+    raw = _load("events.json")
+    old = EventsFile.model_validate(raw)
+    new = _EventsFileV1_1.model_validate(raw)
+    assert new.content_sha256() == old.content_sha256()
+    changed = _EventsFileV1_1.model_validate({**raw, "review_note": "x"})
+    assert changed.content_sha256() != old.content_sha256()

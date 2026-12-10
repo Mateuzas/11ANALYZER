@@ -123,8 +123,10 @@ class EventsFile(Strict):
 
     def content_sha256(self) -> str:
         """Hash of the canonical JSON (not the file bytes, so formatting does not matter).
-        Any content change, including a coach's review, changes it. Facts cite it."""
-        return hashlib.sha256(self.model_dump_json().encode()).hexdigest()
+        Unset (None) fields are left out, so a minor version adding an optional field keeps
+        the hash of unchanged content. Any real change, including a coach's review, changes
+        it. Facts cite it."""
+        return hashlib.sha256(self.model_dump_json(exclude_none=True).encode()).hexdigest()
 
     def check_against(self, tracking: TrackingMeta) -> None:
         """Raise ContractError if these events do not belong to this tracking run."""

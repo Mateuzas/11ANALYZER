@@ -3,7 +3,7 @@
   "match_id": "sample_match",
   "provenance": "predicted",
   "video_sha256": "2c1bcf2cb80c5b28b16650f3d02c1e6f427b2576e283ac66de16fa636b9fc714",
-  "tracking_cache_key": "46bd79bf4c76f24f799d93d6948c662117e1fe76b579ba8100bb9ae34fc7e2ef",
+  "tracking_cache_key": "b07f396fbae141f9666e5b0044ca252bc5845a472c7e13f7070e7ca306284bd6",
   "events": [
     {
       "event_id": "ev_000001",

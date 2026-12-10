@@ -42,7 +42,7 @@ Option 1.
 - **One pass per file.** A tracking file holds the output of exactly one pass. Scout output and detail output are separate files. `TrackingMeta.pass_kind` names the pass; every row carries the same value, and ground truth has null in both places.
 - **Row key.** The row key is `(frame, track_id)`. It is unique within a file, across all segments of that pass. If per-segment tracker runs (S-3) restart their ids, stitching must renumber them before writing.
 - **Where the rules are enforced.**
-  - `rows_to_table`, `write_tracking` and `read_tracking` enforce the row key and the single `pass_kind`, with vectorised pyarrow checks.
+  - `rows_to_table`, `write_tracking` and `read_tracking` enforce the row key and the single `pass_kind`, with vectorised pyarrow checks. Given the file's meta (optional argument), they also check that the rows' `pass_kind` equals `meta.pass_kind`.
   - A single `TrackingRow` cannot see other rows, so it does not check them.
 - **Frames and time.**
   - `TrackingMeta.video` describes the **normalised analysis stream** that ingest produces: fps, resolution and frame count.
@@ -62,13 +62,15 @@ Option 1.
 **Cache key**
 - `TrackingMeta.cache_key()` is the SHA-256 of:
   - `source_media.content_sha256`;
+  - `pass_kind`, so the scout and detail files of one run have different keys, and a `tracking_cache_key` names exactly one file's track ids;
+  - the analysis stream's fps, width and height (`video`), so the key does not depend on ingest setting `config_sha256`;
   - for each stage: its version, model, model version, and `config_sha256` (a hash of the stage's config or policy file, e.g. S-3's per-segment fps policy).
 - Each stage is hashed with `model_dump(exclude_none=True)`. A minor version that adds an optional `StageVersion` field therefore does not change existing keys while the field is unset.
 - `pipeline_version` is left out, so a release that changes no stage keeps the cache.
 
 **Which run ids refer to**
 - `EventsFile` and `FactsFile` carry `provenance` and `tracking_cache_key`: the cache key of the tracking run whose `track_id`s they use. It is required for predicted files and null for ground truth. A ground-truth events file holds only ground-truth events.
-- `FactsFile.events_sha256` is `EventsFile.content_sha256()`, a SHA-256 of the events file's canonical JSON (not its bytes, so formatting does not matter). It is required when any fact cites event ids.
+- `FactsFile.events_sha256` is `EventsFile.content_sha256()`, a SHA-256 of the events file's canonical JSON with unset (None) fields left out. It is not a hash of the file bytes, so formatting does not matter, and a minor version that adds an optional field keeps the hash of unchanged content. It is required when any fact cites event ids.
 - Any change to the events, including a coach's review, changes the hash, so facts must be recomputed after a review. Analytics is cheap to re-run.
 - `EventsFile.check_against(tracking_meta)` and `FactsFile.check_inputs(events, tracking_meta)` check everything that can be checked across files:
   - the video hash;
@@ -82,6 +84,8 @@ Option 1.
 - Relabelling or retiming an event is a future optional `review` object on `Event` (old type and time, coach's new values, timestamp). That is a minor version, added when P2-5 needs it.
 
 **Fact values** keep their JSON type: booleans stay booleans, integers stay integers. They are never coerced (`StrictBool | StrictInt | StrictFloat | StrictStr`).
+
+**Rule for every content hash in the package:** hash `model_dump(exclude_none=True)` (or the JSON equivalent), never a dump that includes unset optional fields.
 
 ### Samples
 - Valid and invalid samples live in `contracts/samples/{valid,invalid}/`. Every valid sample must validate. Every invalid sample must be rejected, and for its own stated reason.
