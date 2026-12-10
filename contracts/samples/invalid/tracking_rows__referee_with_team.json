@@ -1,0 +1,26 @@
+[
+  {
+    "frame": 0,
+    "t_s": 0.0,
+    "object_class": "referee",
+    "track_id": 23,
+    "identity_id": null,
+    "team": "A",
+    "jersey_number": null,
+    "bbox_x": 1004.0,
+    "bbox_y": 410.0,
+    "bbox_w": 31.0,
+    "bbox_h": 85.0,
+    "pitch_x_m": -2.0,
+    "pitch_y_m": 8.3,
+    "det_conf": 0.83,
+    "team_conf": null,
+    "jersey_conf": null,
+    "identity_conf": null,
+    "pitch_conf": 0.93,
+    "interpolated": false,
+    "pass_kind": "detail",
+    "provenance": "predicted",
+    "source": "pipeline"
+  }
+]

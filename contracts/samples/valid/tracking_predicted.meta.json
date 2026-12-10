@@ -1,0 +1,62 @@
+{
+  "schema_version": "1.0.0",
+  "match_id": "sample_match",
+  "provenance": "predicted",
+  "source": "pipeline",
+  "video": {
+    "content_sha256": "2c1bcf2cb80c5b28b16650f3d02c1e6f427b2576e283ac66de16fa636b9fc714",
+    "fps": 25.0,
+    "width": 1920,
+    "height": 1080,
+    "frame_count": 137500
+  },
+  "pitch": {
+    "length_m": 105.0,
+    "width_m": 68.0
+  },
+  "coordinate_system": "pitch_centre_v1",
+  "periods": [
+    {
+      "period": 1,
+      "start_frame": 0,
+      "end_frame": 68000,
+      "team_a_attacks": "positive_x"
+    },
+    {
+      "period": 2,
+      "start_frame": 69500,
+      "end_frame": 137500,
+      "team_a_attacks": "negative_x"
+    }
+  ],
+  "run": {
+    "pipeline_version": "0.1.0",
+    "stages": {
+      "ingest": {
+        "version": "1.0.0",
+        "model": null,
+        "model_version": null
+      },
+      "detection": {
+        "version": "1.0.0",
+        "model": "yolo11s-football",
+        "model_version": "2026-12-01"
+      },
+      "tracking": {
+        "version": "1.0.0",
+        "model": "bytetrack",
+        "model_version": null
+      },
+      "team_assignment": {
+        "version": "1.0.0",
+        "model": null,
+        "model_version": null
+      },
+      "calibration": {
+        "version": "1.0.0",
+        "model": "pitch-keypoints",
+        "model_version": "2026-11-20"
+      }
+    }
+  }
+}

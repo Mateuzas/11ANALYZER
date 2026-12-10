@@ -1,0 +1,334 @@
+{
+  "$defs": {
+    "Evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "clips": {
+          "items": {
+            "$ref": "#/$defs/TimeRange"
+          },
+          "title": "Clips",
+          "type": "array"
+        },
+        "event_ids": {
+          "items": {
+            "maxLength": 80,
+            "pattern": "^ev_[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "title": "Event Ids",
+          "type": "array"
+        }
+      },
+      "title": "Evidence",
+      "type": "object"
+    },
+    "Fact": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence": {
+          "$ref": "#/$defs/Evidence",
+          "default": {
+            "clips": [],
+            "event_ids": []
+          }
+        },
+        "fact_id": {
+          "description": "Stable: the same metric, scope and time range give the same id on re-runs.",
+          "maxLength": 120,
+          "pattern": "^f_[a-z0-9_]+$",
+          "title": "Fact Id",
+          "type": "string"
+        },
+        "metric": {
+          "examples": [
+            "turnovers",
+            "average_position_x",
+            "formation"
+          ],
+          "maxLength": 120,
+          "pattern": "^[a-z0-9][a-z0-9_.-]*$",
+          "title": "Metric",
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/FactScope",
+          "default": {
+            "phase": null,
+            "player": null,
+            "team": null,
+            "zone": null
+          }
+        },
+        "time_range": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeRange"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Null means the whole match."
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "examples": [
+            "m",
+            "count",
+            "%",
+            "m/s"
+          ],
+          "title": "Unit"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "fact_id",
+        "metric",
+        "value"
+      ],
+      "title": "Fact",
+      "type": "object"
+    },
+    "FactScope": {
+      "additionalProperties": false,
+      "description": "What a fact is about. Every part is optional; null means \"not narrowed by this\".",
+      "properties": {
+        "phase": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Phase"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "player": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlayerRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "team": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Team"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "zone": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PitchZone"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "FactScope",
+      "type": "object"
+    },
+    "Phase": {
+      "enum": [
+        "in_possession",
+        "out_of_possession",
+        "transition",
+        "set_piece"
+      ],
+      "title": "Phase",
+      "type": "string"
+    },
+    "PitchZone": {
+      "additionalProperties": false,
+      "description": "A rectangle in metres, in the attack-normalised frame: the scoped team attacks\ntowards +x (docs/adr/0002).",
+      "properties": {
+        "label": {
+          "examples": [
+            "zone_14",
+            "left_half_space"
+          ],
+          "maxLength": 120,
+          "pattern": "^[a-z0-9][a-z0-9_.-]*$",
+          "title": "Label",
+          "type": "string"
+        },
+        "x_max_m": {
+          "title": "X Max M",
+          "type": "number"
+        },
+        "x_min_m": {
+          "title": "X Min M",
+          "type": "number"
+        },
+        "y_max_m": {
+          "title": "Y Max M",
+          "type": "number"
+        },
+        "y_min_m": {
+          "title": "Y Min M",
+          "type": "number"
+        }
+      },
+      "required": [
+        "label",
+        "x_min_m",
+        "x_max_m",
+        "y_min_m",
+        "y_max_m"
+      ],
+      "title": "PitchZone",
+      "type": "object"
+    },
+    "PlayerRef": {
+      "additionalProperties": false,
+      "description": "A player, by tracker id and/or stitched identity id. At least one is required.",
+      "properties": {
+        "identity_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Identity Id"
+        },
+        "track_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Track Id"
+        }
+      },
+      "title": "PlayerRef",
+      "type": "object"
+    },
+    "Team": {
+      "description": "`A` and `B` are the two sides; `none` for referee/ball; `unknown` when unsure.",
+      "enum": [
+        "A",
+        "B",
+        "none",
+        "unknown"
+      ],
+      "title": "Team",
+      "type": "string"
+    },
+    "TimeRange": {
+      "additionalProperties": false,
+      "description": "A stretch of video, in seconds from its start.",
+      "properties": {
+        "end_s": {
+          "description": "Seconds from the start of the video.",
+          "minimum": 0.0,
+          "title": "End S",
+          "type": "number"
+        },
+        "start_s": {
+          "description": "Seconds from the start of the video.",
+          "minimum": 0.0,
+          "title": "Start S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "start_s",
+        "end_s"
+      ],
+      "title": "TimeRange",
+      "type": "object"
+    }
+  },
+  "$id": "contracts/schemas/facts.v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "analytics_version": {
+      "title": "Analytics Version",
+      "type": "string"
+    },
+    "facts": {
+      "items": {
+        "$ref": "#/$defs/Fact"
+      },
+      "title": "Facts",
+      "type": "array"
+    },
+    "match_id": {
+      "maxLength": 120,
+      "pattern": "^[a-z0-9][a-z0-9_.-]*$",
+      "title": "Match Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "description": "Semantic version of the facts contract this file follows.",
+      "examples": [
+        "1.0.0"
+      ],
+      "pattern": "^1\\.[0-9]+\\.[0-9]+$",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "video_sha256": {
+      "description": "Same as tracking meta video.content_sha256.",
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Video Sha256",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "match_id",
+    "video_sha256",
+    "analytics_version",
+    "facts"
+  ],
+  "title": "FactsFile",
+  "type": "object",
+  "x-contract-version": "1.0.0"
+}

@@ -1,0 +1,115 @@
+{
+  "schema_version": "1.0.0",
+  "match_id": "sample_match",
+  "video_sha256": "2c1bcf2cb80c5b28b16650f3d02c1e6f427b2576e283ac66de16fa636b9fc714",
+  "analytics_version": "0.1.0",
+  "facts": [
+    {
+      "fact_id": "f_team_a_formation_in_possession",
+      "metric": "formation",
+      "value": "4-3-3",
+      "unit": null,
+      "scope": {
+        "team": "A",
+        "player": null,
+        "phase": "attack",
+        "zone": null
+      },
+      "time_range": null,
+      "evidence": {
+        "event_ids": [],
+        "clips": [
+          {
+            "start_s": 61.0,
+            "end_s": 70.0
+          }
+        ]
+      }
+    },
+    {
+      "fact_id": "f_team_a_turnovers_zone_14",
+      "metric": "turnovers",
+      "value": 14,
+      "unit": "count",
+      "scope": {
+        "team": "A",
+        "player": null,
+        "phase": "in_possession",
+        "zone": {
+          "label": "zone_14",
+          "x_min_m": 17.5,
+          "x_max_m": 35.0,
+          "y_min_m": -11.3,
+          "y_max_m": 11.3
+        }
+      },
+      "time_range": {
+        "start_s": 0.0,
+        "end_s": 2700.0
+      },
+      "evidence": {
+        "event_ids": [
+          "ev_000001",
+          "ev_000002"
+        ],
+        "clips": [
+          {
+            "start_s": 60.0,
+            "end_s": 66.0
+          },
+          {
+            "start_s": 73.0,
+            "end_s": 79.0
+          }
+        ]
+      }
+    },
+    {
+      "fact_id": "f_player_104_avg_x",
+      "metric": "average_position_x",
+      "value": -12.4,
+      "unit": "m",
+      "scope": {
+        "team": "A",
+        "player": {
+          "track_id": null,
+          "identity_id": 104
+        },
+        "phase": null,
+        "zone": null
+      },
+      "time_range": null,
+      "evidence": {
+        "event_ids": [],
+        "clips": []
+      }
+    },
+    {
+      "fact_id": "f_team_b_press_height",
+      "metric": "pressing_line_height",
+      "value": 38.2,
+      "unit": "m",
+      "scope": {
+        "team": "B",
+        "player": null,
+        "phase": "out_of_possession",
+        "zone": null
+      },
+      "time_range": {
+        "start_s": 0.0,
+        "end_s": 2700.0
+      },
+      "evidence": {
+        "event_ids": [
+          "ev_000003"
+        ],
+        "clips": [
+          {
+            "start_s": 79.0,
+            "end_s": 84.0
+          }
+        ]
+      }
+    }
+  ]
+}

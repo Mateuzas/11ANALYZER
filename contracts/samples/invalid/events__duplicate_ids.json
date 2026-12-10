@@ -1,0 +1,148 @@
+{
+  "schema_version": "1.0.0",
+  "match_id": "sample_match",
+  "video_sha256": "2c1bcf2cb80c5b28b16650f3d02c1e6f427b2576e283ac66de16fa636b9fc714",
+  "events": [
+    {
+      "event_id": "ev_000001",
+      "type": "pass",
+      "subtype": null,
+      "start_s": 61.2,
+      "end_s": 62.0,
+      "team": "A",
+      "players": [
+        {
+          "role": "actor",
+          "track_id": 7,
+          "identity_id": 104
+        },
+        {
+          "role": "receiver",
+          "track_id": 9,
+          "identity_id": 106
+        }
+      ],
+      "start_location": {
+        "x_m": -12.3,
+        "y_m": 5.1
+      },
+      "end_location": {
+        "x_m": 3.0,
+        "y_m": -8.5
+      },
+      "confidence": 0.81,
+      "status": "detected",
+      "provenance": "predicted",
+      "source": "pipeline"
+    },
+    {
+      "event_id": "ev_000001",
+      "type": "turnover",
+      "subtype": null,
+      "start_s": 75.4,
+      "end_s": 75.4,
+      "team": "A",
+      "players": [
+        {
+          "role": "actor",
+          "track_id": 9,
+          "identity_id": 106
+        },
+        {
+          "role": "opponent",
+          "track_id": 14,
+          "identity_id": null
+        }
+      ],
+      "start_location": {
+        "x_m": 18.2,
+        "y_m": -20.0
+      },
+      "end_location": null,
+      "confidence": 0.66,
+      "status": "confirmed",
+      "provenance": "predicted",
+      "source": "pipeline"
+    },
+    {
+      "event_id": "ev_000003",
+      "type": "pressing_action",
+      "subtype": null,
+      "start_s": 80.1,
+      "end_s": 82.6,
+      "team": "B",
+      "players": [
+        {
+          "role": "actor",
+          "track_id": 14,
+          "identity_id": null
+        },
+        {
+          "role": "actor",
+          "track_id": 21,
+          "identity_id": null
+        }
+      ],
+      "start_location": {
+        "x_m": 10.0,
+        "y_m": -15.0
+      },
+      "end_location": null,
+      "confidence": 0.58,
+      "status": "rejected",
+      "provenance": "predicted",
+      "source": "pipeline"
+    },
+    {
+      "event_id": "ev_000004",
+      "type": "shot",
+      "subtype": null,
+      "start_s": 140.0,
+      "end_s": 140.9,
+      "team": "A",
+      "players": [
+        {
+          "role": "actor",
+          "track_id": 11,
+          "identity_id": 110
+        }
+      ],
+      "start_location": {
+        "x_m": 37.5,
+        "y_m": 4.0
+      },
+      "end_location": {
+        "x_m": 52.5,
+        "y_m": 1.1
+      },
+      "confidence": 0.92,
+      "status": "detected",
+      "provenance": "predicted",
+      "source": "pipeline"
+    },
+    {
+      "event_id": "ev_000005",
+      "type": "set_piece",
+      "subtype": "corner",
+      "start_s": 300.0,
+      "end_s": 302.0,
+      "team": "B",
+      "players": [
+        {
+          "role": "actor",
+          "track_id": 18,
+          "identity_id": 202
+        }
+      ],
+      "start_location": {
+        "x_m": -52.5,
+        "y_m": 34.0
+      },
+      "end_location": null,
+      "confidence": 0.88,
+      "status": "confirmed",
+      "provenance": "predicted",
+      "source": "pipeline"
+    }
+  ]
+}

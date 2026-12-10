@@ -7,8 +7,10 @@ requires-python = ">=3.12,<3.13"
 [dependency-groups]
 dev = [
     "analytics",
+    "contracts",
     "pipeline",
     "pre-commit>=4.0",
+    "pyarrow-stubs>=20.0.0.20260819",
     "pyright>=1.1.390",
     "pytest>=8.3",
     "ruff>=0.8",
@@ -18,11 +20,12 @@ dev = [
 package = false
 
 [tool.uv.workspace]
-members = ["pipeline", "analytics"]
+members = ["pipeline", "analytics", "contracts"]
 
 [tool.uv.sources]
 pipeline = { workspace = true }
 analytics = { workspace = true }
+contracts = { workspace = true }
 
 [tool.ruff]
 line-length = 100
@@ -33,7 +36,7 @@ extend-exclude = [".claude"]
 select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.pyright]
-include = ["pipeline", "analytics"]
+include = ["pipeline", "analytics", "contracts"]
 exclude = ["**/.venv"]
 pythonVersion = "3.12"
 typeCheckingMode = "strict"
@@ -41,4 +44,4 @@ typeCheckingMode = "strict"
 [tool.pytest.ini_options]
 # Default import mode is deliberate: importlib mode shadows the real `pipeline` package.
 # Consequence: test file names must be unique across workspace members.
-testpaths = ["pipeline/tests", "analytics/tests"]
+testpaths = ["pipeline/tests", "analytics/tests", "contracts/tests"]
