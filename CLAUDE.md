@@ -24,6 +24,8 @@ Run from the repo root (Python via uv, Python 3.12):
 - `make lint`: ruff check, ruff format --check, pyright (strict on `pipeline` and `analytics`)
 - `make format`: auto-fix and format
 - `make test`: pytest over every workspace member
+- `make hooks`: run all pre-commit hooks on all files (CI runs this)
+- `make wheels`: build wheels for every workspace member into `dist/`
 - `make eval` (golden sets, P0-6), `make bench` (sustained full-match benchmark, P0-5/PF-1), `make app` (build the Mac app, P0-4): stubs that exit 1 with `not implemented yet` until their task lands
 
 ## Branches and PRs

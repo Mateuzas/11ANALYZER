@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup lint format test eval bench app
+.PHONY: help setup lint format test hooks wheels eval bench app
 
 help: ## Show this help
 	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-8s %s\n", $$1, $$2}'
@@ -21,6 +21,12 @@ format: ## Auto-fix lint issues and format code
 
 test: ## Run pytest over every workspace member
 	uv run pytest
+
+hooks: ## Run every pre-commit hook on all files (what CI runs)
+	uv run pre-commit run --all-files
+
+wheels: ## Build wheels for every workspace member into dist/
+	uv build --all-packages
 
 eval: ## Golden-set evaluation (not implemented yet)
 	@echo "not implemented yet: see task P0-6"; exit 1

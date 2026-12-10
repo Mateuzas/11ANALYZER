@@ -1,5 +1,7 @@
 # Football Tactics Analyzer
 
+[![CI](https://github.com/Mateuzas/11ANALYZER/actions/workflows/ci.yml/badge.svg)](https://github.com/Mateuzas/11ANALYZER/actions/workflows/ci.yml)
+
 A macOS desktop app (Apple Silicon first) for semi-pro football clubs. The owner imports a match video, picks a team, and gets an interactive tactical report: formation, team shape, strengths, weaknesses, player analysis, and video clips proving every finding. Processing runs locally. The full plan is in `docs/PLAN.md`, as amended by `docs/DECISIONS.md`.
 
 ## Local setup
@@ -22,9 +24,14 @@ Troubleshooting: if `make test` says `No module named 'pipeline'` and the repo i
 | `make lint` | ruff check, ruff format --check, pyright |
 | `make format` | Auto-fix and format |
 | `make test` | pytest over every workspace member |
+| `make hooks` | Run all pre-commit hooks on all files (CI runs this) |
+| `make wheels` | Build wheels for every workspace member into `dist/` |
 | `make eval` | Golden-set evaluation (stub, task P0-6, exits 1) |
 | `make bench` | Full-match benchmark (stub, task P0-5/PF-1, exits 1) |
 | `make app` | Build the Mac app (stub, task P0-4, exits 1) |
+
+## CI
+`.github/workflows/ci.yml` runs on every PR and every push to `main`. Job `checks` (Ubuntu) runs `make setup`, `make lint`, `make test`, `make hooks`. Job `macos-build` (Apple Silicon) runs only on pushes to `main` and manual runs (`workflow_dispatch`), not on PRs, because free macOS arm64 runners are scarce and PR jobs were being cancelled in the queue. It runs `make test` and `make wheels`, then uploads the wheels as the `wheels` artifact. CI only calls make targets, uses no secrets, and pins every action to a commit SHA (Dependabot bumps them weekly). The app bundle step arrives with P0-4.
 
 ## Working with the agent team
 Read `CLAUDE.md` first (rules for every agent). The lead's procedure is in [LEAD_ARCHITECT.md](LEAD_ARCHITECT.md), the first prompt is [KICKOFF_PROMPT.md](KICKOFF_PROMPT.md), and the task board is [docs/BOARD.md](docs/BOARD.md).
