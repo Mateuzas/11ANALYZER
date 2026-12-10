@@ -1,9 +1,9 @@
 .DEFAULT_GOAL := help
 .PHONY: help setup lint format test hooks wheels eval bench app
 
-# pnpm via corepack: no global install (version pinned by packageManager in package.json).
+# pnpm via corepack: no global install, version pinned here.
 export COREPACK_ENABLE_DOWNLOAD_PROMPT := 0
-PNPM := corepack pnpm --dir apps/desktop
+PNPM := corepack pnpm@12.28.0 --dir apps/desktop
 TAURI := apps/desktop/src-tauri
 # The Tauri crate needs WebKit to compile; only the supervisor crate (no Tauri) is checked on Linux CI.
 CARGO_PKGS := $(if $(filter Darwin,$(shell uname)),--workspace,-p supervisor)
