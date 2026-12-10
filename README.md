@@ -35,7 +35,16 @@ Tauri + React/TypeScript shell around the frozen `pipeline` sidecar. The shell s
 - Prerequisites: `brew install rustup` and `rustup default stable`; Node 22+ (pnpm is fetched by corepack, no global install).
 - `make app` builds `apps/desktop/src-tauri/target/release/bundle/macos/Football Tactics Analyzer.app` (ad-hoc signed, no notarization, decision D2). The bundled sidecar needs neither uv nor Python.
 - Dev: `corepack pnpm --dir apps/desktop tauri dev` (runs the sidecar with `uv run pipeline serve`).
-- Opening a downloaded build: browsers quarantine it and Gatekeeper refuses ad-hoc signed apps, so run `xattr -dr com.apple.quarantine "Football Tactics Analyzer.app"` first.
+- Opening a downloaded CI build (the artifact is a zip inside a zip). Never extract with plain `unzip`: the launcher's ad-hoc signature lives in extended attributes that `unzip` drops, which breaks the signature. Use Finder or `ditto`:
+  ```sh
+  cd ~/Downloads
+  unzip app.zip                 # outer zip from GitHub (contains only FootballTacticsAnalyzer-app.zip; safe with unzip)
+  ditto -x -k FootballTacticsAnalyzer-app.zip .   # inner zip: keeps the signature
+  xattr -dr com.apple.quarantine "Football Tactics Analyzer.app"
+  open "Football Tactics Analyzer.app"
+  ```
+  The `xattr` step is needed because downloaded apps are quarantined and Gatekeeper refuses quarantined ad-hoc signed (not notarized) apps.
+- `make lint` and `make test` on a Mac first create placeholder sidecar files (`make sidecar-stub`) so the Tauri crate compiles; `make app` replaces them with the real frozen sidecar. Run `make sidecar-stub` once before `pnpm tauri dev` on a fresh clone.
 
 ## CI
 `.github/workflows/ci.yml` runs on every PR and every push to `main`. Job `checks` (Ubuntu) runs `make setup`, `make lint`, `make test`, `make hooks`. Job `macos-build` (Apple Silicon) runs only on pushes to `main` and manual runs (`workflow_dispatch`), not on PRs, because free macOS arm64 runners are scarce and PR jobs were being cancelled in the queue. It runs `make test` and `make wheels`, then uploads the wheels as the `wheels` artifact. CI only calls make targets, uses no secrets, and pins every action to a commit SHA (Dependabot bumps them weekly). `macos-build` also runs `make app` and uploads the zipped `.app` as the `app` artifact. On Linux, `make lint` and `make test` check only the `supervisor` crate (the Tauri crate needs WebKit to compile); the full Rust workspace is checked on macOS.

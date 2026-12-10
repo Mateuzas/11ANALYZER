@@ -4,7 +4,7 @@
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -61,7 +61,7 @@ pub fn check_health(port: u16) -> Result<String, String> {
     let mut s =
         TcpStream::connect_timeout(&addr, Duration::from_millis(500)).map_err(|e| e.to_string())?;
     s.set_read_timeout(Some(Duration::from_secs(2))).ok();
-    s.write_all(b"GET /health HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n")
+    s.write_all(format!("GET /health HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\n\r\n").as_bytes())
         .map_err(|e| e.to_string())?;
     let mut resp = String::new();
     s.read_to_string(&mut resp).map_err(|e| e.to_string())?;
@@ -82,6 +82,9 @@ pub fn check_health(port: u16) -> Result<String, String> {
 struct Inner {
     status: Status,
     child: Option<Child>,
+    /// Held open so the sidecar sees EOF on stdin when this process dies for any reason
+    /// (SIGKILL, panic=abort, Force Quit); `pipeline serve` exits on that EOF.
+    stdin: Option<ChildStdin>,
     /// Bumped on every start/stop so stale monitor threads stand down.
     generation: u64,
 }
@@ -100,6 +103,7 @@ impl Supervisor {
                 reason: "not started".into(),
             },
             child: None,
+            stdin: None,
             generation: 0,
         };
         Self {
@@ -113,26 +117,28 @@ impl Supervisor {
     }
 
     /// Stops any running sidecar, then starts `cmd` and watches it in the background.
+    /// One lock is held across stop, spawn and store, so concurrent starts cannot leak a child.
     pub fn start(&self, mut cmd: Command) {
-        self.stop();
-        cmd.stdout(Stdio::piped()).stdin(Stdio::null());
-        let mut child = match cmd.spawn() {
-            Ok(c) => c,
-            Err(e) => {
-                self.inner.lock().unwrap().status = Status::Crashed {
-                    exit_code: None,
-                    reason: format!("could not start: {e}"),
-                };
-                return;
-            }
-        };
-        let stdout = child.stdout.take().expect("stdout piped");
-        let generation = {
+        cmd.stdout(Stdio::piped()).stdin(Stdio::piped());
+        let (generation, stdout) = {
             let mut g = self.inner.lock().unwrap();
             g.generation += 1;
+            kill_locked(&mut g);
+            let mut child = match cmd.spawn() {
+                Ok(c) => c,
+                Err(e) => {
+                    g.status = Status::Crashed {
+                        exit_code: None,
+                        reason: format!("could not start: {e}"),
+                    };
+                    return;
+                }
+            };
+            let stdout = child.stdout.take().expect("stdout piped");
+            g.stdin = child.stdin.take();
             g.status = Status::Starting;
             g.child = Some(child);
-            g.generation
+            (g.generation, stdout)
         };
         // Read the port line on its own thread so a silent sidecar cannot block us.
         let (tx, rx) = mpsc::channel();
@@ -166,6 +172,7 @@ impl Supervisor {
                         reason: "process exited".into(),
                     };
                     g.child = None;
+                    g.stdin = None;
                     return;
                 }
             }
@@ -173,9 +180,11 @@ impl Supervisor {
                 if port.is_none() {
                     match port_rx.try_recv() {
                         Ok(Some(p)) => port = Some(p),
-                        // No usable port: the exit check above reports a dead process; a live
-                        // but silent one is killed when the startup deadline passes.
-                        Ok(None) | Err(mpsc::TryRecvError::Disconnected) => {}
+                        // First line was not `PORT=<n>` (or stdout closed): fail fast.
+                        Ok(None) | Err(mpsc::TryRecvError::Disconnected) => {
+                            self.fail_startup(generation, "no PORT line");
+                            return;
+                        }
                         Err(mpsc::TryRecvError::Empty) => {}
                     }
                 }
@@ -198,25 +207,40 @@ impl Supervisor {
         }
     }
 
+    // TODO(P1-2 job runner): re-poll /health after the first success so a hung but still-running
+    // sidecar stops showing as healthy.
+
     /// Kills a sidecar that never became healthy (unless it was superseded meanwhile).
     fn fail_startup(&self, generation: u64, reason: &str) {
         let mut g = self.inner.lock().unwrap();
         if g.generation != generation {
             return;
         }
-        let mut code = None;
+        g.stdin = None;
+        let mut exited = None;
         if let Some(mut c) = g.child.take() {
-            match c.try_wait() {
-                Ok(Some(st)) => code = st.code(),
-                _ => {
-                    let _ = c.kill();
-                    let _ = c.wait();
+            // A process that closed stdout is usually exiting: give it a moment to report why.
+            for _ in 0..10 {
+                exited = c.try_wait().ok().flatten();
+                if exited.is_some() {
+                    break;
                 }
+                thread::sleep(Duration::from_millis(20));
+            }
+            if exited.is_none() {
+                let _ = c.kill();
+                let _ = c.wait();
             }
         }
-        g.status = Status::Crashed {
-            exit_code: code,
-            reason: reason.into(),
+        g.status = match exited {
+            Some(st) => Status::Crashed {
+                exit_code: st.code(),
+                reason: "process exited".into(),
+            },
+            None => Status::Crashed {
+                exit_code: None,
+                reason: reason.into(),
+            },
         };
     }
 
@@ -224,10 +248,15 @@ impl Supervisor {
     pub fn stop(&self) {
         let mut g = self.inner.lock().unwrap();
         g.generation += 1;
-        if let Some(mut c) = g.child.take() {
-            let _ = c.kill();
-            let _ = c.wait();
-        }
+        kill_locked(&mut g);
+    }
+}
+
+fn kill_locked(g: &mut Inner) {
+    g.stdin = None;
+    if let Some(mut c) = g.child.take() {
+        let _ = c.kill();
+        let _ = c.wait();
     }
 }
 
@@ -366,6 +395,7 @@ s.serve_forever()
         });
         // Prints a port nobody listens on, then lingers.
         sup.start(sh("echo PORT=1; sleep 30"));
+        let pid = child_pid(&sup);
         let s = wait_for(&sup, |s| matches!(s, Status::Crashed { .. }));
         assert_eq!(
             s,
@@ -374,6 +404,89 @@ s.serve_forever()
                 reason: "health check timed out".into()
             }
         );
+        assert!(!process_alive(pid), "timed-out sidecar must be killed");
+    }
+
+    fn child_pid(sup: &Supervisor) -> u32 {
+        sup.inner.lock().unwrap().child.as_ref().unwrap().id()
+    }
+
+    fn process_alive(pid: u32) -> bool {
+        Command::new("kill")
+            .arg("-0")
+            .arg(pid.to_string())
+            .stderr(Stdio::null())
+            .status()
+            .unwrap()
+            .success()
+    }
+
+    #[test]
+    fn bad_first_line_fails_fast_and_kills_the_process() {
+        let sup = Supervisor::new(Timeouts {
+            startup: Duration::from_secs(20),
+            poll: Duration::from_millis(20),
+        });
+        let t = Instant::now();
+        sup.start(sh("echo hello; sleep 30"));
+        let pid = child_pid(&sup);
+        let s = wait_for(&sup, |s| matches!(s, Status::Crashed { .. }));
+        assert!(t.elapsed() < Duration::from_secs(5), "did not fail fast");
+        assert_eq!(
+            s,
+            Status::Crashed {
+                exit_code: None,
+                reason: "no PORT line".into()
+            }
+        );
+        assert!(!process_alive(pid));
+    }
+
+    #[test]
+    fn exit_before_handshake_reports_exit_code() {
+        let sup = Supervisor::new(Timeouts {
+            startup: Duration::from_secs(20),
+            poll: Duration::from_millis(20),
+        });
+        sup.start(sh("exit 5"));
+        let s = wait_for(&sup, |s| matches!(s, Status::Crashed { .. }));
+        assert_eq!(
+            s,
+            Status::Crashed {
+                exit_code: Some(5),
+                reason: "process exited".into()
+            }
+        );
+    }
+
+    #[test]
+    fn sidecar_gets_an_open_stdin_pipe_not_dev_null() {
+        // `read` returns at once on EOF (what /dev/null gives) and exits 7; on an open pipe it blocks.
+        let sup = Supervisor::new(fast());
+        sup.start(sh("echo PORT=1; read x; exit 7"));
+        thread::sleep(Duration::from_millis(500));
+        assert_eq!(sup.status(), Status::Starting);
+        sup.stop();
+    }
+
+    #[test]
+    fn sidecar_sees_stdin_eof_when_supervisor_stops_holding_it() {
+        // Models the parent dying: the kernel closes our end of the pipe.
+        let sup = Supervisor::new(fast());
+        let marker = std::env::temp_dir().join(format!("sup-eof-{}", std::process::id()));
+        let _ = std::fs::remove_file(&marker);
+        sup.start(sh(&format!(
+            "echo PORT=1; cat >/dev/null; touch {}",
+            marker.display()
+        )));
+        sup.inner.lock().unwrap().stdin = None; // drop our end, as process death would
+        let end = Instant::now() + Duration::from_secs(5);
+        while !marker.exists() {
+            assert!(Instant::now() < end, "child never saw stdin EOF");
+            thread::sleep(Duration::from_millis(20));
+        }
+        let _ = std::fs::remove_file(&marker);
+        sup.stop();
     }
 
     #[test]

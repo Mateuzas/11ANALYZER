@@ -2,12 +2,23 @@
 
 import contextlib
 import json
-from http.server import BaseHTTPRequestHandler, HTTPServer
+import os
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.metadata import version
+from typing import cast
 
 
 class _Handler(BaseHTTPRequestHandler):
+    timeout = 5  # seconds per connection: one idle socket cannot hold the server
+
     def do_GET(self) -> None:  # noqa: N802 (stdlib naming)
+        port = cast(tuple[str, int], self.server.server_address)[1]
+        # Reject DNS-rebinding: a web page in the user's browser must not read this API.
+        if self.headers.get("Host") not in (f"127.0.0.1:{port}", f"localhost:{port}"):
+            self.send_error(403)
+            return
         if self.path != "/health":
             self.send_error(404)
             return
@@ -22,13 +33,29 @@ class _Handler(BaseHTTPRequestHandler):
         pass  # keep stdout clean: its first line is the port
 
 
-def make_server() -> HTTPServer:
-    return HTTPServer(("127.0.0.1", 0), _Handler)
+def make_server() -> ThreadingHTTPServer:
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    server.daemon_threads = True
+    return server
+
+
+def _exit_on_stdin_eof() -> None:
+    """The shell holds our stdin pipe open; EOF means it died, so do not outlive it."""
+    if sys.stdin is None or sys.stdin.isatty():
+        return
+
+    def watch() -> None:
+        with contextlib.suppress(Exception):
+            sys.stdin.buffer.read()
+        os._exit(0)
+
+    threading.Thread(target=watch, daemon=True).start()
 
 
 def serve() -> int:
     server = make_server()
     print(f"PORT={server.server_address[1]}", flush=True)
+    _exit_on_stdin_eof()
     with contextlib.suppress(KeyboardInterrupt):
         server.serve_forever()
     return 0
