@@ -1,0 +1,292 @@
+{
+  "$defs": {
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "confidence": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Null for ground truth.",
+          "title": "Confidence"
+        },
+        "end_location": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PitchPoint"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "end_s": {
+          "description": "Seconds from the start of the video.",
+          "minimum": 0.0,
+          "title": "End S",
+          "type": "number"
+        },
+        "event_id": {
+          "description": "Stable id; never reused for a different event.",
+          "maxLength": 80,
+          "pattern": "^ev_[A-Za-z0-9_-]+$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "players": {
+          "items": {
+            "$ref": "#/$defs/EventPlayer"
+          },
+          "title": "Players",
+          "type": "array"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "source": {
+          "maxLength": 120,
+          "pattern": "^[a-z0-9][a-z0-9_.-]*$",
+          "title": "Source",
+          "type": "string"
+        },
+        "start_location": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PitchPoint"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "start_s": {
+          "description": "Seconds from the start of the video.",
+          "minimum": 0.0,
+          "title": "Start S",
+          "type": "number"
+        },
+        "status": {
+          "$ref": "#/$defs/EventStatus",
+          "default": "detected"
+        },
+        "subtype": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "pattern": "^[a-z0-9][a-z0-9_.-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "examples": [
+            "corner",
+            "free_kick",
+            "throw_in"
+          ],
+          "title": "Subtype"
+        },
+        "team": {
+          "$ref": "#/$defs/Team",
+          "description": "Team performing the event."
+        },
+        "type": {
+          "$ref": "#/$defs/EventType"
+        }
+      },
+      "required": [
+        "event_id",
+        "type",
+        "start_s",
+        "end_s",
+        "team",
+        "provenance",
+        "source"
+      ],
+      "title": "Event",
+      "type": "object"
+    },
+    "EventPlayer": {
+      "additionalProperties": false,
+      "properties": {
+        "identity_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Identity Id"
+        },
+        "role": {
+          "$ref": "#/$defs/PlayerRole"
+        },
+        "track_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Track Id"
+        }
+      },
+      "required": [
+        "role"
+      ],
+      "title": "EventPlayer",
+      "type": "object"
+    },
+    "EventStatus": {
+      "description": "`detected` by the pipeline; `confirmed` or `rejected` by the coach (task P2-5).",
+      "enum": [
+        "detected",
+        "confirmed",
+        "rejected"
+      ],
+      "title": "EventStatus",
+      "type": "string"
+    },
+    "EventType": {
+      "enum": [
+        "pass",
+        "shot",
+        "turnover",
+        "set_piece",
+        "pressing_action"
+      ],
+      "title": "EventType",
+      "type": "string"
+    },
+    "PitchPoint": {
+      "additionalProperties": false,
+      "description": "A point on the pitch in metres (coordinate system: docs/adr/0002).",
+      "properties": {
+        "x_m": {
+          "title": "X M",
+          "type": "number"
+        },
+        "y_m": {
+          "title": "Y M",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x_m",
+        "y_m"
+      ],
+      "title": "PitchPoint",
+      "type": "object"
+    },
+    "PlayerRole": {
+      "description": "`actor` does the action (passer, shooter, presser, player losing the ball);\n`receiver` is a pass target; `opponent` is the player pressed or winning the ball.",
+      "enum": [
+        "actor",
+        "receiver",
+        "opponent"
+      ],
+      "title": "PlayerRole",
+      "type": "string"
+    },
+    "Provenance": {
+      "description": "Where data came from: the pipeline's guess, or a dataset's labels.",
+      "enum": [
+        "predicted",
+        "ground_truth"
+      ],
+      "title": "Provenance",
+      "type": "string"
+    },
+    "Team": {
+      "description": "`A` and `B` are the two sides; `none` for referee/ball; `unknown` when unsure.",
+      "enum": [
+        "A",
+        "B",
+        "none",
+        "unknown"
+      ],
+      "title": "Team",
+      "type": "string"
+    }
+  },
+  "$id": "contracts/schemas/events.v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "events": {
+      "items": {
+        "$ref": "#/$defs/Event"
+      },
+      "title": "Events",
+      "type": "array"
+    },
+    "match_id": {
+      "maxLength": 120,
+      "pattern": "^[a-z0-9][a-z0-9_.-]*$",
+      "title": "Match Id",
+      "type": "string"
+    },
+    "provenance": {
+      "$ref": "#/$defs/Provenance",
+      "description": "predicted: pipeline output (may hold coach-added ground_truth events). ground_truth: a dataset's labels only."
+    },
+    "schema_version": {
+      "description": "Semantic version of the events contract this file follows.",
+      "examples": [
+        "1.0.0"
+      ],
+      "pattern": "^1\\.[0-9]+\\.[0-9]+$",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "tracking_cache_key": {
+      "anyOf": [
+        {
+          "description": "Lowercase hex SHA-256.",
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "TrackingMeta.cache_key() of the tracking run whose track_ids these events use. Required for predicted files, null for ground truth.",
+      "title": "Tracking Cache Key"
+    },
+    "video_sha256": {
+      "description": "Same as tracking meta source_media.content_sha256.",
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Video Sha256",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "match_id",
+    "provenance",
+    "video_sha256",
+    "tracking_cache_key",
+    "events"
+  ],
+  "title": "EventsFile",
+  "type": "object",
+  "x-contract-version": "1.0.0"
+}

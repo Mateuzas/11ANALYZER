@@ -1,0 +1,387 @@
+{
+  "$defs": {
+    "AttackDirection": {
+      "enum": [
+        "positive_x",
+        "negative_x"
+      ],
+      "title": "AttackDirection",
+      "type": "string"
+    },
+    "PassKind": {
+      "description": "Which pipeline pass produced a row (see \"two-pass pipeline\" in docs/PLAN.md).",
+      "enum": [
+        "scout",
+        "detail"
+      ],
+      "title": "PassKind",
+      "type": "string"
+    },
+    "Period": {
+      "additionalProperties": false,
+      "description": "A half (or extra-time period). Frames are half-open: [start_frame, end_frame).",
+      "properties": {
+        "end_frame": {
+          "minimum": 1,
+          "title": "End Frame",
+          "type": "integer"
+        },
+        "period": {
+          "minimum": 1,
+          "title": "Period",
+          "type": "integer"
+        },
+        "start_frame": {
+          "minimum": 0,
+          "title": "Start Frame",
+          "type": "integer"
+        },
+        "team_a_attacks": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AttackDirection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Goal team A attacks in this period; null if unknown."
+        }
+      },
+      "required": [
+        "period",
+        "start_frame",
+        "end_frame",
+        "team_a_attacks"
+      ],
+      "title": "Period",
+      "type": "object"
+    },
+    "Pitch": {
+      "additionalProperties": false,
+      "properties": {
+        "length_m": {
+          "default": 105.0,
+          "description": "Goal line to goal line.",
+          "exclusiveMinimum": 0,
+          "title": "Length M",
+          "type": "number"
+        },
+        "width_m": {
+          "default": 68.0,
+          "description": "Touchline to touchline.",
+          "exclusiveMinimum": 0,
+          "title": "Width M",
+          "type": "number"
+        }
+      },
+      "title": "Pitch",
+      "type": "object"
+    },
+    "Provenance": {
+      "description": "Where data came from: the pipeline's guess, or a dataset's labels.",
+      "enum": [
+        "predicted",
+        "ground_truth"
+      ],
+      "title": "Provenance",
+      "type": "string"
+    },
+    "RunInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "pipeline_version": {
+          "title": "Pipeline Version",
+          "type": "string"
+        },
+        "stages": {
+          "minProperties": 1,
+          "patternProperties": {
+            "^[a-z0-9][a-z0-9_.-]*$": {
+              "$ref": "#/$defs/StageVersion"
+            }
+          },
+          "propertyNames": {
+            "maxLength": 120
+          },
+          "title": "Stages",
+          "type": "object"
+        }
+      },
+      "required": [
+        "pipeline_version",
+        "stages"
+      ],
+      "title": "RunInfo",
+      "type": "object"
+    },
+    "SourceKind": {
+      "enum": [
+        "video_file",
+        "frame_sequence"
+      ],
+      "title": "SourceKind",
+      "type": "string"
+    },
+    "SourceMedia": {
+      "additionalProperties": false,
+      "description": "The original input, before ingest normalises it.",
+      "properties": {
+        "codec": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "examples": [
+            "h264",
+            "hevc",
+            "jpeg"
+          ],
+          "title": "Codec"
+        },
+        "container": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "examples": [
+            "mp4",
+            "mkv"
+          ],
+          "title": "Container"
+        },
+        "content_sha256": {
+          "description": "video_file: SHA-256 of the file bytes. frame_sequence: `frame_sequence_sha256` (sorted `<name>\\t<sha256>` lines).",
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Content Sha256",
+          "type": "string"
+        },
+        "fps": {
+          "description": "Source frame rate (nominal or average if variable).",
+          "exclusiveMinimum": 0,
+          "title": "Fps",
+          "type": "number"
+        },
+        "height": {
+          "description": "Pixels.",
+          "exclusiveMinimum": 0,
+          "title": "Height",
+          "type": "integer"
+        },
+        "kind": {
+          "$ref": "#/$defs/SourceKind"
+        },
+        "width": {
+          "description": "Pixels.",
+          "exclusiveMinimum": 0,
+          "title": "Width",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "content_sha256",
+        "fps",
+        "width",
+        "height"
+      ],
+      "title": "SourceMedia",
+      "type": "object"
+    },
+    "StageVersion": {
+      "additionalProperties": false,
+      "properties": {
+        "config_sha256": {
+          "anyOf": [
+            {
+              "description": "Lowercase hex SHA-256.",
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "SHA-256 of the stage's config/policy file, if it has one.",
+          "title": "Config Sha256"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "model_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model Version"
+        },
+        "version": {
+          "description": "Version of the stage code.",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "title": "StageVersion",
+      "type": "object"
+    },
+    "Video": {
+      "additionalProperties": false,
+      "description": "The normalised analysis stream that `frame` indexes. `bbox_*` are in its pixels.",
+      "properties": {
+        "fps": {
+          "exclusiveMinimum": 0,
+          "title": "Fps",
+          "type": "number"
+        },
+        "frame_count": {
+          "minimum": 1,
+          "title": "Frame Count",
+          "type": "integer"
+        },
+        "height": {
+          "description": "Pixels.",
+          "exclusiveMinimum": 0,
+          "title": "Height",
+          "type": "integer"
+        },
+        "width": {
+          "description": "Pixels.",
+          "exclusiveMinimum": 0,
+          "title": "Width",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "fps",
+        "width",
+        "height",
+        "frame_count"
+      ],
+      "title": "Video",
+      "type": "object"
+    }
+  },
+  "$id": "contracts/schemas/tracking_meta.v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Facts about the match video and the run that produced (or labelled) the rows.",
+  "properties": {
+    "coordinate_system": {
+      "const": "pitch_centre_v1",
+      "default": "pitch_centre_v1",
+      "description": "See docs/adr/0002-pitch-coordinate-system.md.",
+      "title": "Coordinate System",
+      "type": "string"
+    },
+    "match_id": {
+      "maxLength": 120,
+      "pattern": "^[a-z0-9][a-z0-9_.-]*$",
+      "title": "Match Id",
+      "type": "string"
+    },
+    "pass_kind": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PassKind"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The one pass this file holds; required for predicted, null for ground truth."
+    },
+    "periods": {
+      "items": {
+        "$ref": "#/$defs/Period"
+      },
+      "minItems": 1,
+      "title": "Periods",
+      "type": "array"
+    },
+    "pitch": {
+      "$ref": "#/$defs/Pitch",
+      "default": {
+        "length_m": 105.0,
+        "width_m": 68.0
+      }
+    },
+    "provenance": {
+      "$ref": "#/$defs/Provenance"
+    },
+    "run": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RunInfo"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Stage and model versions. Required for predicted files."
+    },
+    "schema_version": {
+      "description": "Semantic version of the tracking contract this file follows.",
+      "examples": [
+        "1.0.0"
+      ],
+      "pattern": "^1\\.[0-9]+\\.[0-9]+$",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "source": {
+      "description": "`pipeline`, or the dataset name for ground truth.",
+      "maxLength": 120,
+      "pattern": "^[a-z0-9][a-z0-9_.-]*$",
+      "title": "Source",
+      "type": "string"
+    },
+    "source_media": {
+      "$ref": "#/$defs/SourceMedia"
+    },
+    "video": {
+      "$ref": "#/$defs/Video"
+    }
+  },
+  "required": [
+    "schema_version",
+    "match_id",
+    "provenance",
+    "source",
+    "pass_kind",
+    "source_media",
+    "video",
+    "periods"
+  ],
+  "title": "TrackingMeta",
+  "type": "object",
+  "x-contract-version": "1.0.0"
+}

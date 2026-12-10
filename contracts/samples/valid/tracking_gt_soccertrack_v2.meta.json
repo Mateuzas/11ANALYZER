@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0.0",
+  "match_id": "soccertrack_v2_sample",
+  "provenance": "ground_truth",
+  "source": "soccertrack_v2",
+  "pass_kind": null,
+  "source_media": {
+    "kind": "video_file",
+    "content_sha256": "c375e7bf776362b241cfabf5234a5515609d31588e5420468e6c231d66585f78",
+    "fps": 25.0,
+    "width": 3840,
+    "height": 2160,
+    "container": "mp4",
+    "codec": null
+  },
+  "video": {
+    "fps": 25.0,
+    "width": 3840,
+    "height": 2160,
+    "frame_count": 750
+  },
+  "pitch": {
+    "length_m": 105.0,
+    "width_m": 68.0
+  },
+  "coordinate_system": "pitch_centre_v1",
+  "periods": [
+    {
+      "period": 1,
+      "start_frame": 0,
+      "end_frame": 750,
+      "team_a_attacks": null
+    }
+  ],
+  "run": null
+}

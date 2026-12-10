@@ -1,0 +1,292 @@
+{
+  "$defs": {
+    "ObjectClass": {
+      "enum": [
+        "player",
+        "goalkeeper",
+        "referee",
+        "ball"
+      ],
+      "title": "ObjectClass",
+      "type": "string"
+    },
+    "PassKind": {
+      "description": "Which pipeline pass produced a row (see \"two-pass pipeline\" in docs/PLAN.md).",
+      "enum": [
+        "scout",
+        "detail"
+      ],
+      "title": "PassKind",
+      "type": "string"
+    },
+    "Provenance": {
+      "description": "Where data came from: the pipeline's guess, or a dataset's labels.",
+      "enum": [
+        "predicted",
+        "ground_truth"
+      ],
+      "title": "Provenance",
+      "type": "string"
+    },
+    "Team": {
+      "description": "`A` and `B` are the two sides; `none` for referee/ball; `unknown` when unsure.",
+      "enum": [
+        "A",
+        "B",
+        "none",
+        "unknown"
+      ],
+      "title": "Team",
+      "type": "string"
+    }
+  },
+  "$id": "contracts/schemas/tracking_row.v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One object in one processed frame. Field order is the Parquet column order.",
+  "properties": {
+    "bbox_h": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Box height, pixels.",
+      "title": "Bbox H"
+    },
+    "bbox_w": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Box width, pixels.",
+      "title": "Bbox W"
+    },
+    "bbox_x": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Box left edge, pixels.",
+      "title": "Bbox X"
+    },
+    "bbox_y": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Box top edge, pixels.",
+      "title": "Bbox Y"
+    },
+    "det_conf": {
+      "anyOf": [
+        {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Det Conf"
+    },
+    "frame": {
+      "description": "Index in the normalised analysis stream (at video.fps), from 0.",
+      "minimum": 0,
+      "title": "Frame",
+      "type": "integer"
+    },
+    "identity_conf": {
+      "anyOf": [
+        {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Identity Conf"
+    },
+    "identity_id": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Stitched whole-match player identity (task P3-5).",
+      "title": "Identity Id"
+    },
+    "interpolated": {
+      "default": false,
+      "description": "True if filled in between detections, not detected.",
+      "title": "Interpolated",
+      "type": "boolean"
+    },
+    "jersey_conf": {
+      "anyOf": [
+        {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Jersey Conf"
+    },
+    "jersey_number": {
+      "anyOf": [
+        {
+          "maximum": 99,
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Jersey Number"
+    },
+    "object_class": {
+      "$ref": "#/$defs/ObjectClass"
+    },
+    "pass_kind": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PassKind"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Required for predicted rows; null for ground truth. One value per file."
+    },
+    "pitch_conf": {
+      "anyOf": [
+        {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Calibration confidence for this frame's pitch position.",
+      "title": "Pitch Conf"
+    },
+    "pitch_x_m": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Metres along the touchline; null if calibration failed.",
+      "title": "Pitch X M"
+    },
+    "pitch_y_m": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Metres along the halfway line; null if calibration failed.",
+      "title": "Pitch Y M"
+    },
+    "provenance": {
+      "$ref": "#/$defs/Provenance"
+    },
+    "source": {
+      "description": "`pipeline`, or the dataset name for ground truth.",
+      "maxLength": 120,
+      "pattern": "^[a-z0-9][a-z0-9_.-]*$",
+      "title": "Source",
+      "type": "string"
+    },
+    "t_s": {
+      "description": "Canonical time: seconds from the start of the video.",
+      "minimum": 0.0,
+      "title": "T S",
+      "type": "number"
+    },
+    "team": {
+      "$ref": "#/$defs/Team"
+    },
+    "team_conf": {
+      "anyOf": [
+        {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Team Conf"
+    },
+    "track_id": {
+      "description": "Tracker id; (frame, track_id) is unique per file.",
+      "minimum": 0,
+      "title": "Track Id",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "frame",
+    "t_s",
+    "object_class",
+    "track_id",
+    "team",
+    "provenance",
+    "source"
+  ],
+  "title": "TrackingRow",
+  "type": "object",
+  "x-contract-version": "1.0.0"
+}
