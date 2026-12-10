@@ -2,6 +2,8 @@
 
 A macOS desktop app (Apple Silicon first) for semi-pro football clubs. The owner imports a match video, picks a team, and gets an interactive tactical report: formation, team shape, strengths, weaknesses, player analysis, and video clips proving every finding. Processing runs locally. The full plan is in `docs/PLAN.md`, as amended by `docs/DECISIONS.md`.
 
+Data contracts (tracking, events, facts schemas): see [contracts/README.md](contracts/README.md).
+
 ## Local setup
 1. Install [Homebrew](https://brew.sh) if you do not have it.
 2. `brew install uv` (uv fetches Python 3.12 itself).
