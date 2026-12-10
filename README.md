@@ -31,7 +31,7 @@ Troubleshooting: if `make test` says `No module named 'pipeline'` and the repo i
 | `make app` | Build the Mac app (stub, task P0-4, exits 1) |
 
 ## CI
-`.github/workflows/ci.yml` runs on every PR and every push to `main`. Job `checks` (Ubuntu) runs `make setup`, `make lint`, `make test`, `make hooks`. Job `macos-build` (Apple Silicon) runs `make test` and `make wheels`, then uploads the wheels as the `wheels` artifact. CI only calls make targets, uses no secrets, and pins every action to a commit SHA (Dependabot bumps them weekly). The app bundle step arrives with P0-4.
+`.github/workflows/ci.yml` runs on every PR and every push to `main`. Job `checks` (Ubuntu) runs `make setup`, `make lint`, `make test`, `make hooks`. Job `macos-build` (Apple Silicon) runs only on pushes to `main` and manual runs (`workflow_dispatch`), not on PRs, because free macOS arm64 runners are scarce and PR jobs were being cancelled in the queue. It runs `make test` and `make wheels`, then uploads the wheels as the `wheels` artifact. CI only calls make targets, uses no secrets, and pins every action to a commit SHA (Dependabot bumps them weekly). The app bundle step arrives with P0-4.
 
 ## Working with the agent team
 Read `CLAUDE.md` first (rules for every agent). The lead's procedure is in [LEAD_ARCHITECT.md](LEAD_ARCHITECT.md), the first prompt is [KICKOFF_PROMPT.md](KICKOFF_PROMPT.md), and the task board is [docs/BOARD.md](docs/BOARD.md).
